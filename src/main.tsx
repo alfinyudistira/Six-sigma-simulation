@@ -1,3 +1,8 @@
+if (typeof document !== 'undefined') {
+  const savedTheme = localStorage.getItem('aurora_theme')
+  if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme
+}
+
 // src/main.tsx
 // AURORA/OS v2.0 — Boot Sequencer
 // - HMR-safe

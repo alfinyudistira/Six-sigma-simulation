@@ -16,6 +16,15 @@ export function SystemDiagnostics() {
   const [metricsCount, setMetricsCount] = useState(() => getPluginMetrics().length)
   const [restarting, setRestarting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [theme, setTheme] = useState<"dark" | "light">(() => (document.documentElement.dataset.theme === "light" ? "light" : "dark"))
+
+  const handleToggleTheme = useCallback(() => {
+    const next = theme === "dark" ? "light" : "dark"
+    document.documentElement.dataset.theme = next
+    localStorage.setItem("aurora_theme", next)
+    setTheme(next)
+    setMessage(next === "light" ? "Mode Terang aktif." : "Mode Gelap aktif.")
+  }, [theme])
 
   const handleRefresh = useCallback(() => {
     setStatuses(getAllPluginStatuses())
@@ -52,6 +61,9 @@ export function SystemDiagnostics() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" onClick={handleToggleTheme}>
+            {theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode"}
+          </Button>
           <Button variant="primary" onClick={handleRefresh}>
             Refresh
           </Button>

@@ -85,6 +85,29 @@
    BASE
    ============================================================ */
 @layer base {
+
+  [data-theme="light"] {
+    --bg: #f4f7fb;
+    --bg-deep: #e9eff6;
+    --panel: #ffffff;
+    --surface: #f8fafc;
+    --surface-2: #edf2f7;
+    --ink: #0f172a;
+    --ink-dim: #475569;
+    --ink-mid: #334155;
+    --ink-low: #64748b;
+    --border: #cbd5e1;
+    --border-hi: #94a3b8;
+    --border-glow: rgba(2, 132, 199, 0.25);
+    --cyan: #0284c7;
+    --cyan-deep: #0369a1;
+    --emerald: #059669;
+    --danger: #dc2626;
+    --warn: #b45309;
+    --amber: #d97706;
+    --violet: #7c3aed;
+  }
+
   :root {
     /* Colors */
     --bg: #050a0f;
