@@ -42,7 +42,7 @@ const IS_DEV = import.meta.env.DEV
 const VERSION = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? 'dev'
 
 // NOTE: sesuaikan dengan deployment targetmu.
-// gh-pages → '/Six-Sigma-Room/' atau '/Six-sigma-simulation/'
+// gh-pages → '/Six-sigma-simulation/' atau '/Six-sigma-simulation/'
 const BASENAME =
   (import.meta.env.MODE as string) === 'gh-pages' ? '/Six-Sigma-Room/' : '/'
 
