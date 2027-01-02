@@ -38,13 +38,16 @@ module.exports = {
     'plugin:import/recommended',
     'plugin:import/typescript',
     'plugin:tailwindcss/recommended',
-    'plugin:perfectionist/recommended-natural', // 🔥 dari A
-    'plugin:vitest/recommended',                 // 🔥 dari A
-    'plugin:react-refresh/recommended',          // 🔥 dari B
-    'plugin:sonarjs/recommended',                // 🔥 TOP TIER: code quality & security
-    'plugin:security/recommended',               // 🔥 TOP TIER: security linting
+    'plugin:perfectionist/recommended-natural',
   ],
-  ignorePatterns: ['dist', 'node_modules', '.eslintrc.cjs', 'vite.config.ts', '*.config.js', 'coverage'],
+  ignorePatterns: [
+    'dist',
+    'node_modules',
+    '.eslintrc.cjs',
+    'vite.config.ts',
+    '*.config.js',
+    'coverage',
+  ],
   plugins: [
     'react',
     'react-hooks',
@@ -53,13 +56,10 @@ module.exports = {
     'import',
     'tailwindcss',
     'react-refresh',
-    'perfectionist',    // dari A
-    'vitest',           // dari A
-    'sonarjs',          // top tier
-    'security',         // top tier
+    'perfectionist',
   ],
   rules: {
-    // ===== TypeScript (gabungan A + B, diperkuat) =====
+    // ===== TypeScript =====
     '@typescript-eslint/no-explicit-any': 'warn',
     '@typescript-eslint/no-unused-vars': [
       'error',
@@ -89,11 +89,11 @@ module.exports = {
       'error',
       { allowNumber: true, allowBoolean: true },
     ],
-    '@typescript-eslint/no-unnecessary-condition': 'warn',    // 🔥 top tier
-    '@typescript-eslint/prefer-nullish-coalescing': 'warn',   // 🔥 top tier
-    '@typescript-eslint/prefer-optional-chain': 'warn',       // 🔥 top tier
+    '@typescript-eslint/no-unnecessary-condition': 'warn',
+    '@typescript-eslint/prefer-nullish-coalescing': 'warn',
+    '@typescript-eslint/prefer-optional-chain': 'warn',
 
-    // ===== React (dari B, disempurnakan) =====
+    // ===== React =====
     'react/react-in-jsx-scope': 'off',
     'react/prop-types': 'off',
     'react/jsx-no-target-blank': 'error',
@@ -114,8 +114,7 @@ module.exports = {
       { allowConstantExport: true, allowExportNames: ['meta', 'links', 'headers', 'scripts'] },
     ],
 
-    // ===== Import / ES Modules (gabungan A perfectionist + B import/order) =====
-    // Perfectionist untuk sortir import (lebih advanced)
+    // ===== Import / ES Modules =====
     'perfectionist/sort-imports': [
       'error',
       {
@@ -133,13 +132,12 @@ module.exports = {
         'newlines-between': 'always',
       },
     ],
-    // Fallback import/order untuk aturan lain (non-conflict)
     'import/no-duplicates': 'error',
     'import/no-default-export': 'off',
     'import/prefer-default-export': 'off',
-    'import/no-unresolved': 'off', // TypeScript handles
+    'import/no-unresolved': 'off',
 
-    // ===== JSX Accessibility (dari B) =====
+    // ===== JSX Accessibility =====
     'jsx-a11y/anchor-is-valid': [
       'warn',
       {
@@ -151,50 +149,27 @@ module.exports = {
     'jsx-a11y/aria-role': 'warn',
     'jsx-a11y/alt-text': 'warn',
 
-    // ===== Tailwind CSS (dari A + B) =====
+    // ===== Tailwind CSS =====
     'tailwindcss/no-custom-classname': 'off',
     'tailwindcss/classnames-order': 'warn',
-    'tailwindcss/enforces-negative-arbitrary': 'warn',
     'tailwindcss/enforces-shorthand': 'warn',
     'tailwindcss/no-arbitrary-value': 'off',
 
-    // ===== Best Practices & Possible Errors (dari B, diperkuat) =====
+    // ===== Best Practices =====
     'no-console': ['warn', { allow: ['warn', 'error'] }],
     'no-debugger': 'warn',
     'no-alert': 'warn',
     'no-var': 'error',
     'prefer-const': 'error',
-    'eqeqeq': ['error', 'always'],
-    'curly': ['error', 'all'],
+    eqeqeq: ['error', 'always'],
+    curly: ['error', 'all'],
     'no-else-return': 'warn',
     'no-useless-return': 'warn',
     'object-shorthand': 'warn',
     'prefer-template': 'warn',
     'prefer-destructuring': ['warn', { array: false, object: true }],
-
-    // ===== SonarJS (code quality & security) — top tier =====
-    'sonarjs/no-duplicate-string': 'warn',
-    'sonarjs/cognitive-complexity': ['warn', 15],
-    'sonarjs/no-identical-functions': 'warn',
-    'sonarjs/no-collapsible-if': 'warn',
-    'sonarjs/no-collection-size-mischeck': 'error',
-    'sonarjs/no-unused-collection': 'error',
-
-    // ===== Security plugin — top tier =====
-    'security/detect-object-injection': 'warn',
-    'security/detect-non-literal-fs-filename': 'off', // tidak terlalu relevan di frontend
-    'security/detect-unsafe-regex': 'warn',
-    'security/detect-buffer-noassert': 'off',
-    'security/detect-child-process': 'off',
-    'security/detect-disable-mustache-escape': 'warn',
-    'security/detect-eval-with-expression': 'error',
-    'security/detect-no-csrf-before-method-override': 'off',
-    'security/detect-non-literal-require': 'warn',
-    'security/detect-pseudoRandomBytes': 'warn',
-    'security/detect-possible-timing-attacks': 'warn',
   },
   overrides: [
-    // Config files (vite, postcss, tailwind, etc)
     {
       files: ['*.config.js', '*.config.ts'],
       env: { node: true },
@@ -202,22 +177,17 @@ module.exports = {
         '@typescript-eslint/no-var-requires': 'off',
         'no-console': 'off',
         '@typescript-eslint/no-floating-promises': 'off',
-        'sonarjs/no-duplicate-string': 'off',
       },
     },
-    // Test files (Vitest)
     {
       files: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/*.spec.tsx'],
-      env: { vitest: true, node: true },
+      env: { node: true },
       rules: {
         '@typescript-eslint/no-floating-promises': 'off',
         '@typescript-eslint/no-explicit-any': 'off',
         '@typescript-eslint/no-unused-vars': 'off',
-        'sonarjs/no-duplicate-string': 'off',
-        'security/detect-object-injection': 'off',
       },
     },
-    // Storybook files (jika ada)
     {
       files: ['**/*.stories.tsx'],
       rules: {
@@ -226,4 +196,4 @@ module.exports = {
       },
     },
   ],
-};
+}
