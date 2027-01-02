@@ -204,7 +204,7 @@ export function dpmoToSigmaExact(dpmo: number): number {
     else hi = mid
   }
   const z = (lo + hi) / 2
-  return roundTo(z + PROCESS_SHIFT, 3)
+    return roundTo(-z + PROCESS_SHIFT, 3)
 }
 
 // ─────────────────────────────────────────────────────────────
