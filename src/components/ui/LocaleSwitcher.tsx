@@ -1,37 +1,82 @@
 // src/components/ui/LocaleSwitcher.tsx
+/**
+ * ============================================================================
+ * AURORA/OS v2.0 — LocaleSwitcher
+ * Dropdown with full keyboard nav, ARIA listbox pattern, focus management.
+ * ============================================================================
+ */
 
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useI18n } from '@/providers/I18nProvider'
-import { useHaptic } from '@/hooks' 
+import { useHaptic } from '@/hooks'
 import { LOCALE_META, type SupportedLocale } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { tokens } from '@/lib/tokens'
 
+// ─────────────────────────────────────────────────────────────
+// Hooks
+// ─────────────────────────────────────────────────────────────
+
 function useClickOutside(
-  ref: React.RefObject<HTMLElement>,
+  ref: React.RefObject<HTMLElement | null>,
   handler: () => void,
-  enabled = true
-) {
+  enabled: boolean,
+): void {
+  const handlerRef = useRef(handler)
+  useEffect(() => {
+    handlerRef.current = handler
+  }, [handler])
+
   useEffect(() => {
     if (!enabled) return
-    const handleClick = (e: MouseEvent) => {
+    const onMouseDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
-        handler()
+        handlerRef.current()
       }
     }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [ref, handler, enabled])
+    document.addEventListener('mousedown', onMouseDown)
+    return () => document.removeEventListener('mousedown', onMouseDown)
+  }, [ref, enabled])
 }
 
-/* --------------------------------------------------------------------------
-   COMPONENT
-   -------------------------------------------------------------------------- */
+// ─────────────────────────────────────────────────────────────
+// Meta fallback (defensive)
+// ─────────────────────────────────────────────────────────────
+
+interface LocaleMeta {
+  label: string
+  flag: string
+  defaultCurrency: string
+  rtl: boolean
+}
+
+function getLocaleMeta(locale: SupportedLocale): LocaleMeta {
+  return (
+    LOCALE_META[locale] ?? {
+      label: locale,
+      flag: '🌐',
+      defaultCurrency: 'USD',
+      rtl: false,
+    }
+  )
+}
+
+// ─────────────────────────────────────────────────────────────
+// Component
+// ─────────────────────────────────────────────────────────────
+
 export function LocaleSwitcher() {
   const { locale, setLocale, availableLocales } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
-  const [focusedIndex, setFocusedIndex] = useState(-1)
+  const [activeIndex, setActiveIndex] = useState(-1)
 
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -39,61 +84,101 @@ export function LocaleSwitcher() {
 
   const { light: hapticLight } = useHaptic()
 
-  // 🔥 PERBAIKAN: Fallback safety untuk menghindari error 'undefined'
-  const currentMeta = useMemo(() => 
-    LOCALE_META[locale] ?? { flag: '🌐', label: 'Language' }, 
-  [locale])
+  const buttonId = useId()
+  const listboxId = useId()
 
+  const currentMeta = useMemo(() => getLocaleMeta(locale), [locale])
+
+  // Guard: ensure array
+  const locales = availableLocales ?? []
+
+  // ── Close on outside click ────────────────────────────────
   useClickOutside(containerRef, () => setIsOpen(false), isOpen)
 
-  // Keyboard navigation
+  // ── Initial focus when opened ─────────────────────────────
   useEffect(() => {
     if (!isOpen) {
-      setFocusedIndex(-1)
+      setActiveIndex(-1)
       return
     }
+    // Focus the currently active locale when dropdown opens
+    const activeIdx = locales.indexOf(locale)
+    setActiveIndex(activeIdx >= 0 ? activeIdx : 0)
+  }, [isOpen, locale, locales])
 
-    const handleKeyDown = (e: KeyboardEvent) => {
+  // ── Scroll active item into view ──────────────────────────
+  useEffect(() => {
+    if (!isOpen || activeIndex < 0) return
+    const node = itemRefs.current[activeIndex]
+    if (node) {
+      // scrollIntoView can scroll entire page — use nearest within container
+      node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }, [isOpen, activeIndex])
+
+  // ── Global keyboard handling ──────────────────────────────
+  useEffect(() => {
+    if (!isOpen) return
+
+    const onKeyDown = (e: KeyboardEvent) => {
       switch (e.key) {
-        case 'Escape':
+        case 'Escape': {
+          e.preventDefault()
           setIsOpen(false)
           buttonRef.current?.focus()
           break
-        case 'ArrowDown':
-          e.preventDefault()
-          setFocusedIndex((prev) => (prev < availableLocales.length - 1 ? prev + 1 : prev))
+        }
+        case 'Tab': {
+          // Let Tab naturally move focus; close dropdown
+          setIsOpen(false)
           break
-        case 'ArrowUp':
+        }
+        case 'ArrowDown': {
           e.preventDefault()
-          setFocusedIndex((prev) => (prev > 0 ? prev - 1 : 0))
+          setActiveIndex((prev) => {
+            if (locales.length === 0) return -1
+            return prev < locales.length - 1 ? prev + 1 : 0 // wrap
+          })
           break
+        }
+        case 'ArrowUp': {
+          e.preventDefault()
+          setActiveIndex((prev) => {
+            if (locales.length === 0) return -1
+            return prev > 0 ? prev - 1 : locales.length - 1 // wrap
+          })
+          break
+        }
+        case 'Home': {
+          e.preventDefault()
+          setActiveIndex(locales.length > 0 ? 0 : -1)
+          break
+        }
+        case 'End': {
+          e.preventDefault()
+          setActiveIndex(locales.length > 0 ? locales.length - 1 : -1)
+          break
+        }
         case 'Enter':
-        case ' ':
+        case ' ': {
           e.preventDefault()
-          if (focusedIndex >= 0 && focusedIndex < availableLocales.length) {
-            const selected = availableLocales[focusedIndex]
-            if (selected && selected !== locale) {
-              hapticLight()
-              setLocale(selected)
-            }
-            setIsOpen(false)
-            buttonRef.current?.focus()
+          const selected = locales[activeIndex]
+          if (selected && selected !== locale) {
+            hapticLight()
+            setLocale(selected)
           }
+          setIsOpen(false)
+          buttonRef.current?.focus()
           break
+        }
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, focusedIndex, availableLocales, locale, setLocale, hapticLight])
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, activeIndex, locales, locale, setLocale, hapticLight])
 
-  // Sync scroll
-  useEffect(() => {
-    if (focusedIndex >= 0 && itemRefs.current[focusedIndex]) {
-      itemRefs.current[focusedIndex]?.scrollIntoView({ block: 'nearest' })
-    }
-  }, [focusedIndex])
-
+  // ── Handlers ──────────────────────────────────────────────
   const toggleDropdown = useCallback(() => {
     hapticLight()
     setIsOpen((prev) => !prev)
@@ -110,75 +195,111 @@ export function LocaleSwitcher() {
       setIsOpen(false)
       buttonRef.current?.focus()
     },
-    [locale, setLocale, hapticLight]
+    [locale, setLocale, hapticLight],
   )
 
   return (
     <div ref={containerRef} className="relative inline-block">
-      {/* Trigger Button */}
+      {/* Trigger */}
       <button
         ref={buttonRef}
+        id={buttonId}
+        type="button"
         onClick={toggleDropdown}
-        aria-label={`Current language: ${currentMeta.label}`}
+        aria-label={`Language: ${currentMeta.label}. Change language`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-controls={isOpen ? listboxId : undefined}
         className={cn(
-          'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-mono transition-all',
-          'hover:border-cyan/50 focus:outline-none focus:ring-1 focus:ring-cyan',
-          isOpen ? 'border-cyan bg-cyan/5 text-cyan' : 'border-border text-ink-dim'
+          'flex items-center gap-2 rounded-lg border px-3 py-2 font-mono text-xs transition-all',
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan/50',
+          isOpen
+            ? 'border-cyan bg-cyan/5 text-cyan'
+            : 'border-border text-ink-dim hover:border-cyan/50',
         )}
         style={{ borderColor: isOpen ? tokens.cyan : tokens.border }}
       >
-        <span aria-hidden="true" className="text-sm">{currentMeta.flag}</span>
-        <span className="font-bold uppercase tracking-wider">{locale.split('-')[0]}</span>
-        <span className="opacity-40">{isOpen ? '▲' : '▼'}</span>
+        <span aria-hidden="true" className="text-sm">
+          {currentMeta.flag}
+        </span>
+        <span className="font-bold uppercase tracking-wider">
+          {locale.split('-')[0]}
+        </span>
+        <span aria-hidden="true" className="opacity-40">
+          {isOpen ? '▲' : '▼'}
+        </span>
       </button>
 
-      {/* Dropdown Menu */}
+      {/* Dropdown */}
       <AnimatePresence>
         {isOpen && (
           <motion.ul
+            id={listboxId}
             role="listbox"
             aria-label="Select language"
+            aria-activedescendant={
+              activeIndex >= 0 ? `${listboxId}-item-${activeIndex}` : undefined
+            }
             initial={{ opacity: 0, y: 5, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 5, scale: 0.95 }}
-            transition={{ duration: 0.1, ease: 'easeOut' }}
+            transition={{ duration: 0.12, ease: 'easeOut' }}
             className={cn(
-              'absolute right-0 top-full z-[100] mt-2 min-w-[200px] overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md',
-              'border-border bg-panel/90'
+              'absolute right-0 top-full z-[100] mt-2 min-w-[220px] overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md',
+              'border-border',
             )}
-            style={{ 
-              backgroundColor: `${tokens.panel}E6`, // 90% opacity hex
-              borderColor: tokens.border 
+            style={{
+              backgroundColor: `${tokens.panel}E6`,
+              borderColor: tokens.border,
             }}
           >
-            <div className="max-h-[280px] overflow-y-auto p-1.5 custom-scrollbar">
-              {availableLocales.map((loc, idx) => {
-                const meta = LOCALE_META[loc] ?? { flag: '🌐', label: loc }
+            <div className="max-h-[280px] overflow-y-auto p-1.5">
+              {locales.map((loc, idx) => {
+                const meta = getLocaleMeta(loc)
                 const isActive = loc === locale
-                const isFocused = idx === focusedIndex
+                const isFocused = idx === activeIndex
 
                 return (
                   <li key={loc} role="none">
                     <button
-                      ref={(el) => { itemRefs.current[idx] = el }}
+                      ref={(el) => {
+                        itemRefs.current[idx] = el
+                      }}
+                      id={`${listboxId}-item-${idx}`}
+                      type="button"
                       role="option"
                       aria-selected={isActive}
+                      tabIndex={-1}
                       onClick={() => selectLocale(loc)}
-                      onMouseEnter={() => setFocusedIndex(idx)}
+                      onMouseEnter={() => setActiveIndex(idx)}
                       className={cn(
                         'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left font-mono text-xs transition-all',
-                        isActive 
-                          ? 'bg-cyan text-bg font-bold shadow-lg shadow-cyan/20' 
+                        isActive
+                          ? 'font-bold'
                           : 'text-ink-dim hover:bg-white/5',
-                        isFocused && !isActive && 'bg-white/10 text-ink'
+                        isFocused && !isActive && 'bg-white/10 text-ink',
                       )}
-                      style={isActive ? { backgroundColor: tokens.cyan, color: tokens.bg } : {}}
+                      style={
+                        isActive
+                          ? {
+                              backgroundColor: tokens.cyan,
+                              color: tokens.bg,
+                            }
+                          : undefined
+                      }
                     >
-                      <span aria-hidden="true" className="text-base">{meta.flag}</span>
+                      <span aria-hidden="true" className="text-base">
+                        {meta.flag}
+                      </span>
                       <span className="flex-1">{meta.label}</span>
-                      {isActive && <span className="text-[10px]">ACTIVE</span>}
+                      {isActive && (
+                        <>
+                          <span className="text-[10px]" aria-hidden="true">
+                            ✓
+                          </span>
+                          <span className="sr-only">(current)</span>
+                        </>
+                      )}
                     </button>
                   </li>
                 )
