@@ -328,20 +328,10 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 18, rotateX: -4, filter: 'blur(6px)' }}
-              animate={{
-                opacity: 1,
-                y: 0,
-                rotateX: 0,
-                filter: 'blur(0px)',
-                transitionEnd: { transform: 'none', filter: 'none' },
-              }}
-              exit={{ opacity: 0, y: -8, filter: 'blur(3px)' }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              style={{
-                transformOrigin: '50% 0%',
-                willChange: 'transform, opacity, filter',
-              }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.14, ease: 'easeOut' }}
             >
               <ErrorBoundary moduleName={activeTab}>
                 <Suspense fallback={<ModuleSkeleton />}>
