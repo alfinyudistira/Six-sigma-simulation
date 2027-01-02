@@ -1,7 +1,22 @@
+
 // src/hooks/useDebounce.ts
+/**
+ * ============================================================================
+ * AURORA/OS v2.0 — useDebounce
+ * Value debounce + callback debounce with leading/trailing/maxWait support.
+ * ============================================================================
+ */
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 
+// ─────────────────────────────────────────────────────────────
+// Value debounce (simple)
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Debounce a value — returns the previous value until `delay` ms has passed
+ * since the last change.
+ */
 export function useDebounce<T>(value: T, delay: number = 300): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value)
 
@@ -15,120 +30,182 @@ export function useDebounce<T>(value: T, delay: number = 300): T {
 
 export const useDebounceValue = useDebounce
 
+// ─────────────────────────────────────────────────────────────
+// Callback debounce
+// ─────────────────────────────────────────────────────────────
+
 export interface DebouncedCallbackOptions {
+  /** Fire immediately on leading edge. Default: false. */
   leading?: boolean
+  /** Fire on trailing edge after last call. Default: true. */
+  trailing?: boolean
+  /**
+   * Guarantee invocation at least every `maxWait` ms during a burst.
+   * Works for both leading-only and trailing-only modes.
+   */
   maxWait?: number
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export interface DebouncedFunction<T extends (...args: any[]) => any> {
+export interface DebouncedFunction<T extends (...args: never[]) => unknown> {
   (...args: Parameters<T>): void
   cancel: () => void
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   flush: () => ReturnType<T> | undefined
   isPending: () => boolean
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function useDebouncedCallback<T extends (...args: any[]) => any>(
+interface DebounceState<T extends (...args: never[]) => unknown> {
+  timer: ReturnType<typeof setTimeout> | null
+  lastArgs: Parameters<T> | null
+  lastInvokeTime: number
+  firstCallInBurst: number
+  isPending: boolean
+}
+
+/**
+ * Debounce a callback with full leading/trailing/maxWait semantics.
+ *
+ * - `leading: true` → invoke immediately, then wait `wait` ms.
+ * - `trailing: true` (default) → invoke after `wait` ms of silence.
+ * - `maxWait` → force invoke if `maxWait` ms elapsed since first call in
+ *   the current burst, even if calls keep arriving.
+ *
+ * @example
+ *   const search = useDebouncedCallback((q: string) => fetch(q), 300)
+ *   search('six sigma')  // fires once after 300ms of silence
+ */
+export function useDebouncedCallback<T extends (...args: never[]) => unknown>(
   fn: T,
   wait: number = 300,
   options: DebouncedCallbackOptions = {},
 ): DebouncedFunction<T> {
-  const { leading = false, maxWait } = options
+  const { leading = false, trailing = true, maxWait } = options
 
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const lastInvokeTimeRef = useRef<number | null>(null)
-  const lastArgsRef = useRef<Parameters<T> | null>(null)
-  const pendingRef = useRef<boolean>(false)
-  const fnRef = useRef<T>(fn)
-
-  // Keep fnRef up to date without triggering re-renders
+  const fnRef = useRef(fn)
   useEffect(() => {
     fnRef.current = fn
   }, [fn])
 
-  const invoke = useCallback((): ReturnType<T> | undefined => {
-    const args = lastArgsRef.current || ([] as unknown as Parameters<T>)
-    lastArgsRef.current = null
-    lastInvokeTimeRef.current = Date.now()
-    // 🔥 PERBAIKAN: Jangan ubah pendingRef.current = false di sini!
-    // Biarkan timer yang mematikannya agar debounce tetap mengunci input baru.
-    return fnRef.current(...args)
-  }, [])
+  const stateRef = useRef<DebounceState<T>>({
+    timer: null,
+    lastArgs: null,
+    lastInvokeTime: 0,
+    firstCallInBurst: 0,
+    isPending: false,
+  })
 
-  const cancel = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
+  const invoke = useCallback((time: number): ReturnType<T> | undefined => {
+    const s = stateRef.current
+    s.lastInvokeTime = time
+    s.firstCallInBurst = 0
+    if (s.lastArgs) {
+      const args = s.lastArgs
+      s.lastArgs = null
+      return fnRef.current(...args) as ReturnType<T>
     }
-    lastArgsRef.current = null
-    pendingRef.current = false
-    lastInvokeTimeRef.current = null
-  }, [])
-
-  const flush = useCallback(() => {
-    if (pendingRef.current && lastArgsRef.current) {
-      const result = invoke()
-      cancel()
-      return result
-    }
-    cancel()
     return undefined
-  }, [cancel, invoke])
+  }, [])
 
-  const isPending = useCallback(() => pendingRef.current, [])
+  const startTimer = useCallback(
+    (cb: () => void, ms: number) => {
+      const s = stateRef.current
+      if (s.timer) clearTimeout(s.timer)
+      s.timer = setTimeout(cb, ms)
+    },
+    [],
+  )
+
+  const timerExpired = useCallback(() => {
+    const s = stateRef.current
+    s.timer = null
+    if (trailing && s.lastArgs) {
+      invoke(Date.now())
+    }
+    s.isPending = false
+  }, [trailing, invoke])
 
   const debounced = useCallback(
     (...args: Parameters<T>) => {
-      const now = Date.now()
-      const isFirstCall = !pendingRef.current
+      const s = stateRef.current
+      const time = Date.now()
+      const isFirstCallInBurst = !s.isPending
 
-      lastArgsRef.current = args
-      pendingRef.current = true
+      if (isFirstCallInBurst) {
+        s.firstCallInBurst = time
+      }
 
-      // 1. Leading edge call
-      if (leading && isFirstCall) {
-        lastInvokeTimeRef.current = now
-        invoke()
-        
-        // Setup cooldown timer
-        timerRef.current = setTimeout(() => {
-          timerRef.current = null
-          pendingRef.current = false
-          // If called again during cooldown, trigger trailing
-          if (lastArgsRef.current) invoke()
-        }, wait)
+      s.lastArgs = args
+      s.isPending = true
+
+      // Leading edge
+      if (leading && isFirstCallInBurst) {
+        invoke(time)
+        startTimer(timerExpired, wait)
         return
       }
 
-      // 2. MaxWait logic
-      if (maxWait !== undefined && lastInvokeTimeRef.current !== null) {
-        if (now - lastInvokeTimeRef.current >= maxWait) {
-          if (timerRef.current) clearTimeout(timerRef.current)
-          invoke()
-          lastInvokeTimeRef.current = now
+      // Compute remaining wait, accounting for maxWait
+      let remaining = wait
+      if (maxWait !== undefined && s.firstCallInBurst > 0) {
+        const elapsed = time - s.firstCallInBurst
+        const maxWaitRemaining = maxWait - elapsed
+        if (maxWaitRemaining <= 0) {
+          // Force invoke now — burst has exceeded maxWait
+          if (s.timer) {
+            clearTimeout(s.timer)
+            s.timer = null
+          }
+          invoke(time)
+          // Reset burst timer if trailing (next call starts a new burst)
+          s.isPending = false
+          return
         }
+        remaining = Math.min(wait, maxWaitRemaining)
       }
 
-      // 3. Normal trailing debounce
-      if (timerRef.current) clearTimeout(timerRef.current)
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null
-        pendingRef.current = false
-        if (lastArgsRef.current) invoke()
-      }, wait)
+      startTimer(timerExpired, remaining)
     },
-    [wait, leading, maxWait, cancel, invoke],
+    [wait, leading, maxWait, invoke, startTimer, timerExpired],
   )
 
+  const cancel = useCallback(() => {
+    const s = stateRef.current
+    if (s.timer) {
+      clearTimeout(s.timer)
+      s.timer = null
+    }
+    s.lastArgs = null
+    s.isPending = false
+    s.firstCallInBurst = 0
+    s.lastInvokeTime = 0
+  }, [])
+
+  const flush = useCallback((): ReturnType<T> | undefined => {
+    const s = stateRef.current
+    if (!s.isPending) return undefined
+    if (s.timer) {
+      clearTimeout(s.timer)
+      s.timer = null
+    }
+    s.isPending = false
+    if (s.lastArgs) {
+      return invoke(Date.now())
+    }
+    return undefined
+  }, [invoke])
+
+  const isPending = useCallback(() => stateRef.current.isPending, [])
+
   // Cleanup on unmount
-  useEffect(() => cancel, [cancel])
+  useEffect(() => {
+    return () => {
+      const s = stateRef.current
+      if (s.timer) clearTimeout(s.timer)
+    }
+  }, [])
 
   const result = debounced as DebouncedFunction<T>
   result.cancel = cancel
   result.flush = flush
   result.isPending = isPending
-  
   return result
 }
