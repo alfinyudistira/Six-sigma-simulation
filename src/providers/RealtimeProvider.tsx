@@ -1,60 +1,98 @@
 // src/providers/RealtimeProvider.tsx
+/**
+ * ============================================================================
+ * AURORA/OS v2.0 — REALTIME PROVIDER
+ * React context wrapper around realtimeService. Exposes connection state,
+ * metrics, and typed event subscriptions.
+ * ============================================================================
+ */
 
-import React, {
+import {
   createContext,
   useContext,
   useEffect,
   useReducer,
-  useRef,
   useCallback,
   useMemo,
-  ReactNode,
+  useRef,
+  useState,
+  type ReactNode,
 } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
 import {
   realtimeService,
-  eventBus,
+  subscribeTo as subscribeToRealtime,
   type ConnectionState,
   type RealtimeEvent,
   type RealtimeEventType,
+  type RealtimeState,
+  type RealtimeMetrics,
 } from '@/services/realtime'
-
 import { useConfigStore } from '@/lib/config'
-interface RealtimeContextValue {
+
+// ─────────────────────────────────────────────────────────────
+// Types
+// ─────────────────────────────────────────────────────────────
+
+export interface RealtimeHealth {
+  isHealthy: boolean
+  isConnected: boolean
+  latencyMs: number | null
+  transport: RealtimeState['transport']
+}
+
+export interface RealtimeContextValue {
   connectionState: ConnectionState
+  transport: RealtimeState['transport']
+  isConnected: boolean
   isMockMode: boolean
   lastPing: number | null
   reconnectAttempts: number
   latency: number | null
-  
-  subscribe: (type: RealtimeEventType | '*', handler: (event: RealtimeEvent<any>) => void) => () => void
-  send: (type: RealtimeEventType, payload: Record<string, unknown>) => void
+
+  subscribe: <T = unknown>(
+    type: RealtimeEventType | '*',
+    handler: (event: RealtimeEvent<T>) => void,
+  ) => () => void
+  send: <T = unknown>(type: RealtimeEventType, payload: T) => void
+  reconnect: () => void
+  disconnect: () => void
 }
+
+// ─────────────────────────────────────────────────────────────
+// Reducer
+// ─────────────────────────────────────────────────────────────
 
 type LocalState = {
   state: ConnectionState
+  transport: RealtimeState['transport']
   mockMode: boolean
   lastPing: number | null
   reconnectAttempts: number
   latency: number | null
 }
 
-type Action =
-  | { type: 'SET_STATE'; payload: Partial<LocalState> }
-  | { type: 'RESET' }
-
 const initialState: LocalState = {
   state: 'disconnected',
+  transport: null,
   mockMode: false,
   lastPing: null,
   reconnectAttempts: 0,
   latency: null,
 }
 
+type Action = { type: 'SET'; payload: Partial<LocalState> } | { type: 'RESET' }
+
 function reducer(state: LocalState, action: Action): LocalState {
   switch (action.type) {
-    case 'SET_STATE':
-      return { ...state, ...action.payload }
+    case 'SET': {
+      const next = { ...state, ...action.payload }
+      // Shallow compare — skip rerender if nothing changed.
+      const keys = Object.keys(action.payload) as (keyof LocalState)[]
+      const changed = keys.some((k) => state[k] !== next[k])
+      return changed ? next : state
+    }
     case 'RESET':
       return initialState
     default:
@@ -62,67 +100,80 @@ function reducer(state: LocalState, action: Action): LocalState {
   }
 }
 
+// ─────────────────────────────────────────────────────────────
+// Context
+// ─────────────────────────────────────────────────────────────
+
 const RealtimeContext = createContext<RealtimeContextValue | null>(null)
 
+// ─────────────────────────────────────────────────────────────
+// Provider
+// ─────────────────────────────────────────────────────────────
+
 export function RealtimeProvider({ children }: { children: ReactNode }) {
-  const { config } = useConfigStore()
+  const { webSockets, liveOps, mockRealtime } = useConfigStore(
+    useShallow((s) => ({
+      webSockets: s.config.features.webSockets,
+      liveOps: s.config.features.liveOps,
+      mockRealtime: s.config.features.mockRealtime,
+    })),
+  )
+
   const [localState, dispatch] = useReducer(reducer, initialState)
-  const handlersRef = useRef<Map<string, Set<(event: RealtimeEvent<any>) => void>>>(new Map())
+
+  // ── subscribe ─────────────────────────────────────────────
   const subscribe = useCallback(
-    (type: RealtimeEventType | '*', handler: (event: RealtimeEvent<any>) => void) => {
-      const key = type as string
-
-      let set = handlersRef.current.get(key)
-      if (!set) {
-        set = new Set()
-        handlersRef.current.set(key, set)
-      }
-      set.add(handler)
-
-      const globalUnsub = eventBus.on(type, (eventObj) => {
-        const currentSet = handlersRef.current.get(key)
-        if (!currentSet) return
-        currentSet.forEach((h) => {
-          try {
-            h(eventObj as RealtimeEvent)
-          } catch (err) {
-            console.error(`[RealtimeProvider] Handler error for ${type}:`, err)
-          }
-        })
-      })
-
-      return () => {
-        const currentSet = handlersRef.current.get(key)
-        if (currentSet) {
-          currentSet.delete(handler)
-          if (currentSet.size === 0) {
-            handlersRef.current.delete(key)
-          }
+    <T = unknown>(
+      type: RealtimeEventType | '*',
+      handler: (event: RealtimeEvent<T>) => void,
+    ) => {
+      return subscribeToRealtime<T>(type as RealtimeEventType, (_payload, event) => {
+        try {
+          handler(event)
+        } catch (err) {
+          console.error(
+            `[RealtimeProvider] handler threw on "${type}"`,
+            err,
+          )
         }
-        globalUnsub()
-      }
+      })
     },
     [],
   )
 
-  // ---------- Send (stable) ----------
+  // ── send ──────────────────────────────────────────────────
   const send = useCallback(
-    (type: RealtimeEventType, payload: Record<string, unknown>) => {
+    <T = unknown>(type: RealtimeEventType, payload: T) => {
       realtimeService.send(type, payload)
     },
     [],
   )
 
-  // ---------- Sync local state with realtimeService ----------
+  // ── reconnect (manual) ────────────────────────────────────
+  const reconnect = useCallback(() => {
+    const wsUrl = import.meta.env.VITE_REALTIME_WS_URL as string | undefined
+    const sseUrl = import.meta.env.VITE_REALTIME_SSE_URL as string | undefined
+    if (webSockets && wsUrl) realtimeService.connect({ ws: wsUrl })
+    else if (liveOps && sseUrl) realtimeService.connect({ sse: sseUrl })
+    else realtimeService.startMockMode()
+  }, [webSockets, liveOps])
+
+  // ── disconnect (manual) ───────────────────────────────────
+  const disconnect = useCallback(() => {
+    realtimeService.disconnect()
+  }, [])
+
+  // ── Connection lifecycle ──────────────────────────────────
   useEffect(() => {
-    const enabled = config.features.webSockets || config.features.liveOps || config.features.mockRealtime
+    const enabled = webSockets || liveOps || mockRealtime
     if (!enabled) return
 
     const unsubState = realtimeService.onStateChange((svcState) => {
       dispatch({
-        type: 'SET_STATE',
+        type: 'SET',
         payload: {
           state: svcState.state,
+          transport: svcState.transport,
           mockMode: svcState.transport === 'mock',
           lastPing: svcState.lastPing ?? null,
           reconnectAttempts: svcState.reconnectAttempts,
@@ -131,23 +182,22 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       })
     })
 
-    if (config.features.mockRealtime) {
+    // Transport priority: explicit mock > ws > sse > fallback mock
+    const wsUrl = import.meta.env.VITE_REALTIME_WS_URL as string | undefined
+    const sseUrl = import.meta.env.VITE_REALTIME_SSE_URL as string | undefined
+
+    if (mockRealtime) {
       realtimeService.startMockMode()
-    } else if (config.features.webSockets) {
-      const wsUrl = import.meta.env['VITE_REALTIME_WS_URL']
-      if (wsUrl) {
-        realtimeService.connect({ ws: wsUrl })
-      } else {
-        realtimeService.startMockMode()
-      }
-    } else if (config.features.liveOps) {
-      const sseUrl = import.meta.env['VITE_REALTIME_SSE_URL']
-      if (sseUrl) {
-        realtimeService.connect({ sse: sseUrl })
-      } else {
-        realtimeService.startMockMode()
-      }
+    } else if (webSockets && wsUrl) {
+      realtimeService.connect({ ws: wsUrl })
+    } else if (liveOps && sseUrl) {
+      realtimeService.connect({ sse: sseUrl })
     } else {
+      if (import.meta.env.DEV) {
+        console.warn(
+          '[RealtimeProvider] no endpoint configured — falling back to mock mode',
+        )
+      }
       realtimeService.startMockMode()
     }
 
@@ -155,26 +205,48 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       unsubState()
       realtimeService.disconnect()
       dispatch({ type: 'RESET' })
-      handlersRef.current.clear()
     }
-  }, [config.features.webSockets, config.features.liveOps, config.features.mockRealtime])
+  }, [webSockets, liveOps, mockRealtime])
 
-  // ---------- Memoized context value ----------
-  const contextValue = useMemo<RealtimeContextValue>(
-    () => ({
+  // ── Context value ─────────────────────────────────────────
+  const contextValue = useMemo<RealtimeContextValue>(() => {
+    const isConnected = localState.state === 'connected'
+    return {
       connectionState: localState.state,
+      transport: localState.transport,
+      isConnected,
       isMockMode: localState.mockMode,
       lastPing: localState.lastPing,
       reconnectAttempts: localState.reconnectAttempts,
       latency: localState.latency,
       subscribe,
       send,
-    }),
-    [localState.state, localState.mockMode, localState.lastPing, localState.reconnectAttempts, localState.latency, subscribe, send],
-  )
+      reconnect,
+      disconnect,
+    }
+  }, [
+    localState.state,
+    localState.transport,
+    localState.mockMode,
+    localState.lastPing,
+    localState.reconnectAttempts,
+    localState.latency,
+    subscribe,
+    send,
+    reconnect,
+    disconnect,
+  ])
 
-  return <RealtimeContext.Provider value={contextValue}>{children}</RealtimeContext.Provider>
+  return (
+    <RealtimeContext.Provider value={contextValue}>
+      {children}
+    </RealtimeContext.Provider>
+  )
 }
+
+// ─────────────────────────────────────────────────────────────
+// Consumer hooks
+// ─────────────────────────────────────────────────────────────
 
 export function useRealtime(): RealtimeContextValue {
   const ctx = useContext(RealtimeContext)
@@ -184,40 +256,126 @@ export function useRealtime(): RealtimeContextValue {
   return ctx
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function useRealtimeEvent(
+/**
+ * Subscribe to a realtime event type for the lifetime of the component.
+ * Handler is kept up-to-date via ref — no deps array needed. To change
+ * subscription target, change `type` (e.g. dynamic string).
+ *
+ * @example
+ *   useRealtimeEvent('kpi:snapshot', (event) => {
+ *     setKpi(event.payload)
+ *   })
+ */
+export function useRealtimeEvent<T = unknown>(
   type: RealtimeEventType | '*',
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  handler: (event: RealtimeEvent<any>) => void,
-  deps: React.DependencyList = [],
-) {
+  handler: (event: RealtimeEvent<T>) => void,
+): void {
   const { subscribe } = useRealtime()
   const handlerRef = useRef(handler)
-  handlerRef.current = handler
+
+  // Always keep the latest handler without re-subscribing.
+  useEffect(() => {
+    handlerRef.current = handler
+  })
 
   useEffect(() => {
-    const unsub = subscribe(type, (event) => handlerRef.current(event))
-    return unsub
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, subscribe, ...deps])
+    return subscribe<T>(type, (event) => handlerRef.current(event))
+  }, [type, subscribe])
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function useRealtimeSelector<T>(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  selector: (event: RealtimeEvent<any>) => T,
-  deps: React.DependencyList = [],
+/**
+ * Subscribe and derive a value from each event. Selector is kept fresh
+ * via ref — no deps array needed.
+ *
+ * Returns `null` until the first event arrives.
+ */
+export function useRealtimeSelector<T, E = unknown>(
+  selector: (event: RealtimeEvent<E>) => T,
 ): T | null {
-  const [value, setValue] = React.useState<T | null>(null)
+  const [value, setValue] = useState<T | null>(null)
+  const selectorRef = useRef(selector)
 
-  useRealtimeEvent(
-    '*',
-    (event) => {
-      const next = selector(event)
-      setValue((prev) => (prev !== next ? next : prev))
-    },
-    deps,
-  )
+  useEffect(() => {
+    selectorRef.current = selector
+  })
+
+  useRealtimeEvent<E>('*', (event) => {
+    const next = selectorRef.current(event)
+    setValue((prev) => (Object.is(prev, next) ? prev : next))
+  })
 
   return value
+}
+
+/**
+ * Like `useRealtimeSelector` but falls back to `initial` until the first
+ * matching event arrives. Selector may return `null | undefined` — those
+ * values are skipped and `initial` is used instead.
+ */
+export function useRealtimeValue<T, E = unknown>(
+  selector: (event: RealtimeEvent<E>) => T | null | undefined,
+  initial: T,
+): T {
+  const selected = useRealtimeSelector((event: RealtimeEvent<E>) => {
+    const v = selector(event)
+    return v ?? initial
+  })
+  return selected ?? initial
+}
+
+/**
+ * Derived health indicator — for banners and status badges.
+ */
+export function useRealtimeHealth(): RealtimeHealth {
+  const { connectionState, latency, transport } = useRealtime()
+  return useMemo<RealtimeHealth>(() => {
+    const isConnected = connectionState === 'connected'
+    const latencyOk = latency === null || latency < 2000
+    return {
+      isHealthy: isConnected && latencyOk,
+      isConnected,
+      latencyMs: latency,
+      transport,
+    }
+  }, [connectionState, latency, transport])
+}
+
+/**
+ * Full metrics snapshot. Re-evaluates on each render — pull only when needed
+ * (e.g. inside a diagnostics panel).
+ */
+export function useRealtimeMetrics(): RealtimeMetrics {
+  return realtimeService.getMetrics()
+}
+
+// ─────────────────────────────────────────────────────────────
+// Dev diagnostics
+// ─────────────────────────────────────────────────────────────
+
+declare global {
+  interface Window {
+    __realtimeProvider?: {
+      state: () => RealtimeState
+      metrics: () => RealtimeMetrics
+      health: () => RealtimeHealth
+    }
+  }
+}
+
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  window.__realtimeProvider = {
+    state: () => realtimeService.getState(),
+    metrics: () => realtimeService.getMetrics(),
+    health: () => {
+      const s = realtimeService.getState()
+      const isConnected = s.state === 'connected'
+      const latencyOk = s.latency === null || s.latency < 2000
+      return {
+        isHealthy: isConnected && latencyOk,
+        isConnected,
+        latencyMs: s.latency,
+        transport: s.transport,
+      }
+    },
+  }
 }
