@@ -143,7 +143,7 @@ export async function persist<T>(
 // RETRIEVE
 // ─────────────────────────────────────────────────────────────
 
-export interface RetrieveOptions {
+export interface RetrieveOptions<T = unknown> {
   signal?: AbortSignal
   /**
    * Optional migration: called when the stored payload has an older
@@ -155,7 +155,7 @@ export interface RetrieveOptions {
 
 export async function retrieve<T>(
   key: string,
-  options: RetrieveOptions = {},
+  options: RetrieveOptions<T> = {},
 ): Promise<T | null> {
   const { signal, migrate } = options
 

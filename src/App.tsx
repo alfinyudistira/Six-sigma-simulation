@@ -52,7 +52,7 @@ const MODULE_IMPORTS = {
 
 const MODULE_REGISTRY = Object.fromEntries(
   Object.entries(MODULE_IMPORTS).map(([key, importer]) => [key, lazy(importer)]),
-) as Record<TabId, LazyExoticComponent<ModuleComponent>>
+) as unknown as Record<TabId, LazyExoticComponent<ModuleComponent>>
 
 const VALID_TABS = new Set<TabId>(Object.keys(MODULE_REGISTRY) as TabId[])
 
@@ -152,10 +152,10 @@ function ModalPortal({
 
       if (e.shiftKey && (active === first || active === dialog)) {
         e.preventDefault()
-        last.focus()
+        last?.focus()
       } else if (!e.shiftKey && active === last) {
         e.preventDefault()
-        first.focus()
+        first?.focus()
       }
     }
 

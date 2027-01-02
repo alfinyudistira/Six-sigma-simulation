@@ -61,7 +61,7 @@ export default function Overview() {
     if (event?.payload) {
       setLiveKPI(event.payload)
     }
-  }, [])
+  })
 
   // ─── Derived Metrics ──────────────────────────────────────────────────
   const metrics = useMemo(() => {

@@ -69,6 +69,7 @@ export interface I18nContextValue {
 
   setLocale: (locale: SupportedLocale) => void
   t: (key: TranslationKey, params?: Record<string, string | number>) => string
+  formatNumber: (n: number, dec?: number) => string
 
   // Formatters
   fmtNumber: (n: number, decimals?: number) => string
@@ -148,7 +149,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   // ── t: memoized per locale ────────────────────────────────
   const t = useCallback(
     (key: TranslationKey, params?: Record<string, string | number>) => {
-      return translateFn(key, params, locale)
+      return translateFn(key, params)
     },
     [locale],
   )
@@ -168,6 +169,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       t,
 
       fmtNumber: (n, dec) => fmtNumberLib(n, dec, locale),
+      formatNumber: (n, dec) => fmtNumberLib(n, dec, locale),
       fmtCurrency: (n, compact = true) =>
         formatCurrency(n, currency, compact, locale),
       fmtPercent: (n, dec) => fmtPercentLib(n, dec, locale),

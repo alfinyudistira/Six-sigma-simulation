@@ -132,8 +132,8 @@ export default function LiveOps() {
     light()
   }, [light])
 
-  useRealtimeEvent('kpi:snapshot', handleSnapshot, [handleSnapshot])
-  useRealtimeEvent('alert:spc', handleAlert, [handleAlert])
+  useRealtimeEvent('kpi:snapshot', handleSnapshot)
+  useRealtimeEvent('alert:spc', handleAlert)
 
   // ─── DERIVED DATA ─────────────────────────────────────────────────────
   const chartData = useMemo(

@@ -42,7 +42,7 @@ export interface ConfirmButtonProps
   /** Icon shown on the primary button. */
   icon?: React.ReactNode
   /** Size preset for the primary button. */
-  size?: 'sm' | 'md'
+  size?: 'xs' | 'sm' | 'md'
   /** `data-testid` root prefix (auto-suffixed: -button, -yes, -cancel, -ui). */
   'data-testid'?: string
 }
@@ -262,7 +262,7 @@ export function ConfirmButton({
             aria-haspopup="true"
             aria-expanded={confirming}
             data-testid={dataTestId ?? 'confirm-button'}
-            {...btnProps}
+            {...(btnProps as React.ComponentPropsWithoutRef<typeof motion.button>)}
           >
             {icon && (
               <span aria-hidden="true" className="inline-flex shrink-0">

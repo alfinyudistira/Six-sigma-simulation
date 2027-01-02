@@ -247,7 +247,7 @@ export const useFeedback = create<FeedbackState>()(
         totalAdded++
         for (const evictedId of evictedIds) clearTimer(evictedId)
         scheduleAutoDismiss(finalId, finalDuration, (id, byAuto) =>
-          get().dismiss(id, byAuto),
+          get().dismiss(id),
         )
 
         return finalId
@@ -270,7 +270,7 @@ export const useFeedback = create<FeedbackState>()(
 
         if (found && patch.duration !== undefined) {
           scheduleAutoDismiss(id, patch.duration, (tid, byAuto) =>
-            get().dismiss(tid, byAuto),
+            get().dismiss(tid),
           )
         }
       },

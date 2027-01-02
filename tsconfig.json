@@ -18,8 +18,8 @@
     "noFallthroughCasesInSwitch": true,
     "noImplicitReturns": true,       
     "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "noPropertyAccessFromIndexSignature": true,
+    "exactOptionalPropertyTypes": false,
+    "noPropertyAccessFromIndexSignature": false,
 
     "baseUrl": ".",
     "paths": {

@@ -409,7 +409,7 @@ async function bootstrap() {
         onOfflineReady() {
           console.log('%c📴 Ready for offline use', 'color:#00FF9C')
         },
-        onRegisteredSW(_swUrl, registration) {
+        onRegistered(registration) {
           performance.mark('sw_ready')
           // Poll untuk update tiap 60 menit
           if (registration) {
