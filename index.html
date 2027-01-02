@@ -1,126 +1,267 @@
+
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#050A0F" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#050A0F" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+  <meta name="color-scheme" content="dark light" />
 
   <!-- PWA -->
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="SigmaWR" />
+  <meta name="apple-mobile-web-app-title" content="AURORA/OS" />
+  <meta name="application-name" content="AURORA/OS" />
+
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png" />
+  <link rel="apple-touch-icon" sizes="152x152" href="/apple-touch-icon-152.png" />
+  <link rel="apple-touch-icon" sizes="120x120" href="/apple-touch-icon-120.png" />
+  <link rel="manifest" href="/manifest.webmanifest" fetchpriority="high" />
+  <link rel="mask-icon" href="/favicon-mask.svg" color="#00D4FF" />
 
-  <!-- Favicon -->
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-<link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <!-- Favicon chain -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
 
-  <!-- SEO & OG -->
-  <title>DMAIC War Room — Six Sigma Black Belt Platform</title>
+  <!-- SEO -->
+  <title>AURORA/OS — Six Sigma Black Belt Platform</title>
   <meta name="description" content="End-to-end Six Sigma analytics. Sigma calculator, DMAIC tracker, FMEA, COPQ, SPC charts, Pareto, Root Cause, AI Triage. 100% client-side, offline-ready PWA." />
-  <meta name="keywords" content="Six Sigma, DMAIC, FMEA, COPQ, SPC, Pareto, Black Belt, process improvement" />
+  <meta name="keywords" content="Six Sigma, DMAIC, FMEA, COPQ, SPC, Pareto, Black Belt, process improvement, quality management, DPMO" />
   <meta name="author" content="Alfin Maulana Yudistira" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://aurora-os.vercel.app/" />
 
   <!-- Open Graph -->
-  <meta property="og:type"        content="website" />
-  <meta property="og:title"       content="DMAIC War Room — Six Sigma Black Belt Platform" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="AURORA/OS — Six Sigma Black Belt Platform" />
   <meta property="og:description" content="Professional Six Sigma analytics for any company. DMAIC, FMEA, SPC, COPQ, AI Triage. Offline-ready PWA." />
-  <meta property="og:image"       content="/og-image.png" />
-  <meta property="og:url"         content="https://sixsigma-war-room.vercel.app" />
-  <meta property="og:site_name"   content="Six Sigma War Room" />
+  <meta property="og:image" content="https://aurora-os.vercel.app/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="AURORA/OS dashboard preview" />
+  <meta property="og:url" content="https://aurora-os.vercel.app/" />
+  <meta property="og:site_name" content="AURORA/OS" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="id_ID" />
+  <meta property="og:locale:alternate" content="ja_JP" />
+  <meta property="og:locale:alternate" content="de_DE" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+  <meta property="og:locale:alternate" content="ms_MY" />
 
-  <!-- Twitter Card -->
+  <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="DMAIC War Room — Six Sigma Black Belt Platform" />
+  <meta name="twitter:title" content="AURORA/OS — Six Sigma Black Belt Platform" />
   <meta name="twitter:description" content="Professional Six Sigma analytics. Offline-ready PWA." />
-  <meta name="twitter:image" content="/og-image.png" />
+  <meta name="twitter:image" content="https://aurora-os.vercel.app/og-image.png" />
 
-  <!-- Performance: DNS Prefetch + Preconnect -->
+  <!-- Performance: preconnect critical origins -->
   <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
   <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
+  <link rel="dns-prefetch" href="https://api.anthropic.com" />
+  <link rel="dns-prefetch" href="https://generativelanguage.googleapis.com" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  
-  <!-- Fonts (gabungan dari A dan B: DM Sans tambahan) -->
-  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
 
-  <!-- Security: Prevent clickjacking (optional, bisa di server header juga) -->
-  <meta http-equiv="X-Frame-Options" content="DENY" />
-  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <!-- Preload LCP font — skip DM Sans (rendered via FOUT) -->
+  <link
+    rel="preload"
+    as="style"
+    href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+  />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+    />
+  </noscript>
 
-  <!-- Critical CSS inline (dari Versi A + peningkatan) -->
+  <!-- Structured data: WebApplication schema -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "AURORA/OS",
+    "alternateName": "Six Sigma Black Belt Platform",
+    "description": "End-to-end Six Sigma analytics. Sigma calculator, DMAIC tracker, FMEA, COPQ, SPC charts, Pareto, Root Cause, AI Triage. Offline-ready PWA.",
+    "url": "https://aurora-os.vercel.app/",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript. Modern browsers.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "featureList": [
+      "Sigma Level Calculator",
+      "DMAIC Tracker",
+      "FMEA Scorer",
+      "COPQ Engine",
+      "SPC Control Charts",
+      "Pareto Builder",
+      "Root Cause Analysis",
+      "AI Triage",
+      "Offline-ready PWA"
+    ],
+    "author": {
+      "@type": "Person",
+      "name": "Alfin Maulana Yudistira"
+    }
+  }
+  </script>
+
+  <!-- Critical CSS inline — paint without waiting for Tailwind -->
   <style>
-    /* Reset & base */
-    * {
+    /* Reset */
+    *, *::before, *::after {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
     }
+
+    /* Theme tokens — duplicated from index.css for zero-FOUC */
+    :root {
+      --bg: #050A0F;
+      --ink: #E2EEF9;
+      --cyan: #00D4FF;
+      --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    html[data-theme='light'] {
+      --bg: #F8FAFC;
+      --ink: #0F172A;
+      --cyan: #0891B2;
+    }
+
     html, body {
       margin: 0;
-      background: #050A0F;
-      color: #E2EEF9;
-      font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
       scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
     #root {
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
     }
-    /* Skip-to-content link (a11y) */
+
+    /* Skip link */
     .skip-link {
-      position: absolute;
-      top: -999px;
-      left: 0;
-      background: #00D4FF;
-      color: #050A0F;
-      padding: 0.75rem 1.5rem;
-      font-family: 'Space Mono', monospace;
-      font-size: 0.875rem;
+      position: fixed;
+      top: -100px;
+      left: 12px;
+      background: var(--cyan);
+      color: var(--bg);
+      padding: 0.5rem 1rem;
+      font-family: var(--font-mono);
+      font-size: 12px;
       font-weight: 700;
-      z-index: 999999;
+      z-index: 10001;
       text-decoration: none;
-      border-radius: 0 0 4px 0;
-      transition: top 0.1s ease-in;
+      border-radius: 4px;
+      transition: top 140ms cubic-bezier(0.4, 0, 0.2, 1);
     }
     .skip-link:focus {
-      top: 0;
+      top: 12px;
+      outline: none;
     }
-    /* Loading spinner (lebih smooth) */
+
+    /* Loading state (empty #root) */
     #root:empty {
       display: flex;
       justify-content: center;
       align-items: center;
       min-height: 100vh;
+      min-height: 100dvh;
     }
+
     #root:empty::after {
       content: 'σ';
-      font-family: 'Space Mono', monospace;
+      font-family: var(--font-mono);
       font-size: 2rem;
       font-weight: 700;
-      color: #00D4FF;
-      animation: pulse 1.2s ease-in-out infinite;
+      color: var(--cyan);
+      animation: bootPulse 1.2s ease-in-out infinite;
       display: inline-block;
     }
-    @keyframes pulse {
+
+    @keyframes bootPulse {
       0%, 100% { opacity: 0.3; transform: scale(0.95); }
       50% { opacity: 1; transform: scale(1.1); }
     }
-    /* Prevent FOUC for non-critical sections */
-    .no-fouc { opacity: 0; }
+
+    /* Skip link hidden for print */
+    @media print {
+      .skip-link, noscript { display: none !important; }
+      html, body {
+        background: #fff !important;
+        color: #111 !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <!-- Skip to main content — accessibility -->
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <div id="root" role="application" aria-label="DMAIC War Room"></div>
+  <noscript>
+    <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:24px;background:#050A0F;color:#E2EEF9;font-family:'Space Mono',monospace;text-align:center;min-height:100dvh;">
+      <h1 style="font-size:2rem;margin:0;color:#00D4FF;">JavaScript Required</h1>
+      <p style="max-width:32rem;opacity:0.7;line-height:1.6;">
+        AURORA/OS needs JavaScript to run. Please enable JavaScript in your browser settings, or open this application in a modern browser.
+      </p>
+    </div>
+  </noscript>
 
-  <!-- Load main entry point -->
+  <div id="root"></div>
+
+  <!-- Pre-mount error hook: catches errors before React takes over -->
+  <script>
+    (function () {
+      var root = document.getElementById('root');
+      if (!root) return;
+
+      window.addEventListener('error', function (e) {
+        if (root.childElementCount > 0) return; // React already mounted
+        root.innerHTML =
+          '<div style="min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:#050A0F;color:#FF3B5C;font-family:\'Space Mono\',monospace;text-align:center;">' +
+          '<div><h1 style="font-size:2.5rem;margin:0;text-shadow:0 0 20px #FF3B5C;">σ BOOT ERROR</h1>' +
+          '<p style="max-width:28rem;opacity:0.8;margin:16px 0 24px;line-height:1.6;">Failed to load AURORA/OS. Please reload the page.</p>' +
+          '<button onclick="location.reload()" style="background:transparent;border:2px solid #00D4FF;color:#00D4FF;padding:12px 28px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;border-radius:6px;">RELOAD</button>' +
+          '</div></div>';
+      });
+    })();
+  </script>
+
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
