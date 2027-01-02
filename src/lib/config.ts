@@ -1,15 +1,27 @@
 // src/lib/config.ts
+/**
+ * ============================================================================
+ * AURORA/OS v2.0 — CONFIG STORE (Zustand + persist)
+ * Central feature-flag & threshold config. Prototype-pollution safe,
+ * immutable updates, deep-merging migration.
+ * ============================================================================
+ */
 
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { persist, createJSONStorage, devtools } from 'zustand/middleware'
-import { shallow } from 'zustand/shallow'
+import { useShallow } from 'zustand/react/shallow'
+
+// ─────────────────────────────────────────────────────────────
+// Colors
+// ─────────────────────────────────────────────────────────────
 
 export const CONFIG_COLORS = {
-  worldClass: '#00FF9C', 
-  excellent: '#00D4FF',  
-  acceptable: '#FFD60A', 
-  marginal: '#FF8C00',   
-  poor: '#FF3B5C',       
+  worldClass: '#00FF9C',
+  excellent: '#00D4FF',
+  acceptable: '#FFD60A',
+  marginal: '#FF8C00',
+  poor: '#FF3B5C',
   critical: '#FF3B5C',
   high: '#FFD60A',
   medium: '#FF8C00',
@@ -17,6 +29,10 @@ export const CONFIG_COLORS = {
   warn: '#FFD60A',
   ok: '#00FF9C',
 } as const
+
+// ─────────────────────────────────────────────────────────────
+// Utility types
+// ─────────────────────────────────────────────────────────────
 
 export type DeepReadonly<T> = {
   readonly [K in keyof T]: T[K] extends object ? DeepReadonly<T[K]> : T[K]
@@ -30,6 +46,10 @@ export type Status<T extends string> = {
   label: T
   color: string
 }
+
+// ─────────────────────────────────────────────────────────────
+// AppConfig shape
+// ─────────────────────────────────────────────────────────────
 
 export interface AppConfig {
   sigma: { worldClass: number; excellent: number; acceptable: number; poor: number }
@@ -53,11 +73,11 @@ export interface AppConfig {
     liveOps: boolean
     webSockets: boolean
     exportPDF: boolean
-    advancedAnalytics: boolean 
-    mobileOptimized: boolean 
-     mockRealtime: boolean;
+    advancedAnalytics: boolean
+    mobileOptimized: boolean
+    mockRealtime: boolean
   }
-  metadata: { 
+  metadata: {
     version: number
     lastModified: number
   }
@@ -87,7 +107,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     exportPDF: false,
     advancedAnalytics: false,
     mobileOptimized: true,
-     mockRealtime: false,
+    mockRealtime: false,
   },
   metadata: {
     version: 3,
@@ -95,73 +115,117 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
 }
 
-function deepMerge<T extends object>(base: T, override: DeepPartial<T>): T {
-  const result = { ...base } as any
-
-  Object.keys(override).forEach((key) => {
-    const k = key as keyof T
-    const baseVal = (base as any)[k]
-    const overrideVal = (override as any)[k]
-
-    if (
-      baseVal && 
-      typeof baseVal === 'object' && 
-      !Array.isArray(baseVal) && 
-      overrideVal && 
-      typeof overrideVal === 'object'
-    ) {
-      result[k] = deepMerge(baseVal, overrideVal)
-    } else if (overrideVal !== undefined) {
-      result[k] = overrideVal
+/**
+ * Freeze DEFAULT_CONFIG so accidental `DEFAULT_CONFIG.sigma.worldClass = 6`
+ * throws in strict mode. All internal code paths already return new objects
+ * via spread, so this is safe.
+ */
+function deepFreeze<T>(obj: T): T {
+  if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) {
+    Object.freeze(obj)
+    for (const value of Object.values(obj as Record<string, unknown>)) {
+      deepFreeze(value)
     }
-  })
+  }
+  return obj
+}
+deepFreeze(DEFAULT_CONFIG)
+
+// ─────────────────────────────────────────────────────────────
+// Merge + validation + migration
+// ─────────────────────────────────────────────────────────────
+
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function deepMerge<T extends object>(base: T, override: DeepPartial<T>): T {
+  const result: Record<string, unknown> = {
+    ...(base as Record<string, unknown>),
+  }
+  const overrideRecord = override as Record<string, unknown>
+
+  for (const key of Object.keys(overrideRecord)) {
+    if (UNSAFE_KEYS.has(key)) continue
+    const baseVal = result[key]
+    const overrideVal = overrideRecord[key]
+
+    if (isPlainObject(baseVal) && isPlainObject(overrideVal)) {
+      result[key] = deepMerge(baseVal, overrideVal)
+    } else if (overrideVal !== undefined) {
+      result[key] = overrideVal
+    }
+  }
 
   return result as T
 }
 
-/* --------------------------------------------------------------------------
-   VALIDATION LAYER
-   -------------------------------------------------------------------------- */
+/**
+ * Immutable validation — normalises invariants without mutating input.
+ * Currently enforces `sigma.poor < sigma.acceptable`.
+ */
 function validateConfig(config: AppConfig): AppConfig {
-  const safeConfig = { ...config }
-  
-  if (safeConfig.sigma.poor >= safeConfig.sigma.acceptable) {
-    safeConfig.sigma.poor = safeConfig.sigma.acceptable - 0.5
+  const poor =
+    config.sigma.poor >= config.sigma.acceptable
+      ? config.sigma.acceptable - 0.5
+      : config.sigma.poor
+
+  return {
+    ...config,
+    sigma: {
+      ...config.sigma,
+      poor,
+    },
+    metadata: {
+      ...config.metadata,
+      lastModified: Date.now(),
+    },
   }
-  
-  safeConfig.metadata.lastModified = Date.now()
-  return safeConfig
 }
 
-/* --------------------------------------------------------------------------
-   MIGRATION HANDLER
-   -------------------------------------------------------------------------- */
-function migrateConfig(persistedState: any, currentVersion: number): any {
-  if (!persistedState?.config) return { config: DEFAULT_CONFIG }
-
-  const oldConfig = persistedState.config
-  const oldVersion = oldConfig.metadata?.version ?? 0
-
-  if (oldVersion < currentVersion) {
-    return {
-      config: {
-        ...DEFAULT_CONFIG,
-        ...oldConfig,
-        metadata: { version: currentVersion, lastModified: Date.now() }
-      }
-    }
+function migrateConfig(
+  persistedState: unknown,
+  currentVersion: number,
+): { config: AppConfig } {
+  if (!isPlainObject(persistedState) || !isPlainObject(persistedState.config)) {
+    return { config: validateConfig(DEFAULT_CONFIG) }
   }
-  return persistedState
+
+  const oldConfig = persistedState.config as DeepPartial<AppConfig>
+  const oldVersion =
+    isPlainObject(oldConfig.metadata) &&
+    typeof oldConfig.metadata.version === 'number'
+      ? oldConfig.metadata.version
+      : 0
+
+  // Always deep-merge with defaults to fill any missing fields.
+  const merged = deepMerge(DEFAULT_CONFIG, oldConfig)
+
+  return {
+    config: validateConfig({
+      ...merged,
+      metadata: {
+        version: currentVersion,
+        lastModified: Date.now(),
+      },
+    }),
+  }
 }
 
-/* --------------------------------------------------------------------------
-   CONFIG STORE
-   -------------------------------------------------------------------------- */
+// ─────────────────────────────────────────────────────────────
+// Store
+// ─────────────────────────────────────────────────────────────
+
 interface ConfigState {
   config: AppConfig
   setConfig: (partial: DeepPartial<AppConfig>) => void
   resetConfig: () => void
 }
+
+export const PERSIST_KEY = 'aurora-config-v3' as const
+export const PERSIST_VERSION = 3 as const
 
 export const useConfigStore = create<ConfigState>()(
   devtools(
@@ -169,35 +233,138 @@ export const useConfigStore = create<ConfigState>()(
       (set) => ({
         config: DEFAULT_CONFIG,
         setConfig: (partial) =>
-          set((state) => ({ 
-            config: validateConfig(deepMerge(state.config, partial)) 
+          set((state) => ({
+            config: validateConfig(deepMerge(state.config, partial)),
           })),
-        resetConfig: () => set({ config: DEFAULT_CONFIG }),
+        resetConfig: () =>
+          set({ config: validateConfig(DEFAULT_CONFIG) }),
       }),
       {
-        name: 'sigma-config-v3',
+        name: PERSIST_KEY,
         storage: createJSONStorage(() => localStorage),
-        version: 3,
-        migrate: (persistedState, version) => migrateConfig(persistedState, version),
+        version: PERSIST_VERSION,
+        migrate: (persistedState, version) =>
+          migrateConfig(persistedState, version),
       },
     ),
-    { name: 'Sigma Config Store' },
+    { name: 'Aurora Config Store' },
   ),
 )
 
-/* --------------------------------------------------------------------------
-   CONVENIENCE HOOKS
-   -------------------------------------------------------------------------- */
-export const useConfig = () => useConfigStore((state) => state.config)
-export const useSigmaConfig = () => useConfigStore((state) => state.config.sigma, shallow)
+// ─────────────────────────────────────────────────────────────
+// Convenience hooks (Zustand v5 compatible via useShallow)
+// ─────────────────────────────────────────────────────────────
 
-/* --------------------------------------------------------------------------
-   DERIVED HELPERS (Perbaikan Sinkronisasi dengan Dashboard)
-   -------------------------------------------------------------------------- */
-export function getSigmaColor(sigma: number, config: AppConfig = DEFAULT_CONFIG): Status<string> {
+/** Returns the full config. Re-renders on any config change. */
+export const useConfig = () => useConfigStore((state) => state.config)
+
+/** Returns the `sigma` slice — shallow-compared. */
+export const useSigmaConfig = () =>
+  useConfigStore(useShallow((state) => state.config.sigma))
+
+/** Returns a feature flag. */
+export function useFeature<K extends keyof AppConfig['features']>(
+  flag: K,
+): boolean {
+  return useConfigStore((state) => state.config.features[flag])
+}
+
+/**
+ * Generic config selector hook. For object returns, memoize your selector
+ * or use `useSigmaConfig`-style dedicated hooks.
+ */
+export function useConfigSelector<T>(selector: (c: AppConfig) => T): T {
+  return useConfigStore((state) => selector(state.config))
+}
+
+// ─────────────────────────────────────────────────────────────
+// Theme resolution
+// ─────────────────────────────────────────────────────────────
+
+function resolveTheme(theme: 'light' | 'dark' | 'system'): 'light' | 'dark' {
+  if (theme !== 'system') return theme
+  if (typeof window === 'undefined') return 'dark'
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light'
+}
+
+/**
+ * Returns the resolved theme ('light' or 'dark'). Subscribes to system
+ * preference changes when the user has `theme: 'system'`.
+ */
+export function useTheme(): 'light' | 'dark' {
+  const theme = useConfigStore((state) => state.config.ui.theme)
+  const [resolved, setResolved] = useState<'light' | 'dark'>(() =>
+    resolveTheme(theme),
+  )
+
+  useEffect(() => {
+    if (theme !== 'system') {
+      setResolved(theme)
+      return
+    }
+    if (typeof window === 'undefined') return
+
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const update = () => setResolved(mq.matches ? 'dark' : 'light')
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [theme])
+
+  return resolved
+}
+
+// ─────────────────────────────────────────────────────────────
+// Non-hook helpers
+// ─────────────────────────────────────────────────────────────
+
+/** Read a feature flag outside React. */
+export function hasFeature<K extends keyof AppConfig['features']>(
+  flag: K,
+  config?: AppConfig,
+): boolean {
+  const c = config ?? useConfigStore.getState().config
+  return c.features[flag]
+}
+
+/** Toggle a feature flag. */
+export function setFeature<K extends keyof AppConfig['features']>(
+  flag: K,
+  enabled: boolean,
+): void {
+  useConfigStore.getState().setConfig({ features: { [flag]: enabled } })
+}
+
+/** Update `sigma` thresholds (shorthand). */
+export function updateSigmaConfig(
+  partial: DeepPartial<AppConfig['sigma']>,
+): void {
+  useConfigStore.getState().setConfig({ sigma: partial })
+}
+
+/** Set theme programmatically. */
+export function setTheme(theme: AppConfig['ui']['theme']): void {
+  useConfigStore.getState().setConfig({ ui: { theme } })
+}
+
+/** Reset config to defaults. */
+export function resetConfig(): void {
+  useConfigStore.getState().resetConfig()
+}
+
+// ─────────────────────────────────────────────────────────────
+// Derived status helpers
+// ─────────────────────────────────────────────────────────────
+
+export function getSigmaColor(
+  sigma: number,
+  config: AppConfig = DEFAULT_CONFIG,
+): Status<string> {
   const { worldClass, excellent, acceptable, poor } = config.sigma
   const c = CONFIG_COLORS
-  
+
   if (sigma >= worldClass) return { label: 'WORLD CLASS', color: c.worldClass }
   if (sigma >= excellent) return { label: 'EXCELLENT', color: c.excellent }
   if (sigma >= acceptable) return { label: 'ACCEPTABLE', color: c.acceptable }
@@ -205,7 +372,10 @@ export function getSigmaColor(sigma: number, config: AppConfig = DEFAULT_CONFIG)
   return { label: 'CRITICAL', color: c.poor }
 }
 
-export function getPpkStatus(ppk: number, config: AppConfig = DEFAULT_CONFIG): Status<'WORLD CLASS' | 'CAPABLE' | 'MARGINAL' | 'INCAPABLE'> {
+export function getPpkStatus(
+  ppk: number,
+  config: AppConfig = DEFAULT_CONFIG,
+): Status<'WORLD CLASS' | 'CAPABLE' | 'MARGINAL' | 'INCAPABLE'> {
   const { worldClass, capable, marginal } = config.ppk
   const c = CONFIG_COLORS
   if (ppk >= worldClass) return { label: 'WORLD CLASS', color: c.worldClass }
@@ -214,7 +384,10 @@ export function getPpkStatus(ppk: number, config: AppConfig = DEFAULT_CONFIG): S
   return { label: 'INCAPABLE', color: c.poor }
 }
 
-export function getRpnSeverity(rpn: number, config: AppConfig = DEFAULT_CONFIG): Status<'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'> {
+export function getRpnSeverity(
+  rpn: number,
+  config: AppConfig = DEFAULT_CONFIG,
+): Status<'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'> {
   const { critical, high, medium } = config.rpn
   const c = CONFIG_COLORS
   if (rpn >= critical) return { label: 'CRITICAL', color: c.critical }
@@ -223,10 +396,26 @@ export function getRpnSeverity(rpn: number, config: AppConfig = DEFAULT_CONFIG):
   return { label: 'LOW', color: c.low }
 }
 
-export function getCopqAlert(copqPct: number, config: AppConfig = DEFAULT_CONFIG): { level: 'critical' | 'warn' | 'ok'; color: string } {
+export function getCopqAlert(
+  copqPct: number,
+  config: AppConfig = DEFAULT_CONFIG,
+): { level: 'critical' | 'warn' | 'ok'; color: string } {
   const { criticalPct, warnPct } = config.copq
   const c = CONFIG_COLORS
   if (copqPct >= criticalPct) return { level: 'critical', color: c.critical }
   if (copqPct >= warnPct) return { level: 'warn', color: c.warn }
   return { level: 'ok', color: c.ok }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Dev diagnostics
+// ─────────────────────────────────────────────────────────────
+
+declare global {
+  interface Window {
+    __configStore?: typeof useConfigStore
+  }
+}
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  window.__configStore = useConfigStore
 }
