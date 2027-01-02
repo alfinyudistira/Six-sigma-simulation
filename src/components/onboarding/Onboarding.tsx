@@ -151,9 +151,12 @@ export function OnboardingOverlay() {
           aria-labelledby="onboarding-title"
           style={{
             position: 'fixed',
+            left: '1rem',
+            right: '1rem',
+            margin: '0 auto',
             ...(isCenter
-              ? { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }
-              : { bottom: '2rem', left: '50%', transform: 'translateX(-50%)' }),
+              ? { top: 0, bottom: 0, marginTop: 'auto', marginBottom: 'auto', height: 'fit-content' }
+              : { bottom: '2rem' }),
             zIndex: 99992,
             background: '#080E14',
             border: '1px solid #1A3A5C',

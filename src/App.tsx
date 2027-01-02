@@ -5,6 +5,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -282,9 +283,10 @@ export default function App() {
     void MODULE_IMPORTS[tab]?.()
   }, [])
 
+  const shownTab = useDeferredValue(activeTab)
   const ActiveModule = useMemo(
-    () => MODULE_REGISTRY[activeTab] ?? MODULE_REGISTRY.overview,
-    [activeTab],
+    () => MODULE_REGISTRY[shownTab] ?? MODULE_REGISTRY.overview,
+    [shownTab],
   )
 
   // ── Hero (landing) ──────────────────────────────────────────
@@ -325,21 +327,11 @@ export default function App() {
           className="relative flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6"
           style={{ perspective: '1200px' }}
         >
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.14, ease: 'easeOut' }}
-            >
-              <ErrorBoundary moduleName={activeTab}>
-                <Suspense fallback={<ModuleSkeleton />}>
-                  <ActiveModule />
-                </Suspense>
-              </ErrorBoundary>
-            </motion.div>
-          </AnimatePresence>
+          <Suspense fallback={<ModuleSkeleton />}>
+            <ErrorBoundary key={shownTab} moduleName={shownTab}>
+              <ActiveModule />
+            </ErrorBoundary>
+          </Suspense>
 
           {isPending && (
             <div
