@@ -44,7 +44,7 @@ const VERSION = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? 'dev
 // NOTE: sesuaikan dengan deployment targetmu.
 // gh-pages → '/Six-sigma-simulation/' atau '/Six-sigma-simulation/'
 const BASENAME =
-  (import.meta.env.MODE as string) === 'gh-pages' ? '/Six-Sigma-Room/' : '/'
+  (import.meta.env.MODE as string) === 'gh-pages' ? '/Six-sigma-simulation/' : '/'
 
 // Expose untuk debugging / integration test
 declare global {
