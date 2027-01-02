@@ -1,3 +1,4 @@
+import { SystemDiagnostics } from '@/components/settings/SystemDiagnostics'
 // src/pages/Settings.tsx
 /**
  * ============================================================================
@@ -562,6 +563,7 @@ export default function Settings() {
           Nothing is sent to any server.
         </p>
       </Panel>
+      <SystemDiagnostics />
     </motion.div>
   )
 }
