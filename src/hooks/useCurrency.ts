@@ -1,104 +1,161 @@
 // src/hooks/useCurrency.ts
+/**
+ * ============================================================================
+ * AURORA/OS v2.0 — useCurrency
+ * Locale-aware currency & number formatting backed by Intl.
+ * Single source of truth: i18n + company currency from Zustand.
+ * ============================================================================
+ */
 
-
-import { useMemo } from 'react'
+import { useMemo, useCallback } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store/useAppStore'
-import { createCurrencyFmt } from '@/lib/utils'
 import { useI18n } from '@/providers/I18nProvider'
 import type { SupportedCurrency } from '@/lib/i18n'
 
+// ─────────────────────────────────────────────────────────────
+// Safe number coercion
+// ─────────────────────────────────────────────────────────────
+
 function safeNumber(n: unknown): number {
-  if (typeof n === 'number' && isFinite(n)) return n
+  if (typeof n === 'number' && Number.isFinite(n)) return n
   const coerced = Number(n)
-  return isFinite(coerced) ? coerced : 0
+  return Number.isFinite(coerced) ? coerced : 0
 }
 
-export function useCurrency() {
-  // Get currency from Zustand store (shallow compare to avoid unnecessary re‑renders)
-  const currency = useAppStore(useShallow((state) => state.company.currency)) as SupportedCurrency
+// ─────────────────────────────────────────────────────────────
+// Hook
+// ─────────────────────────────────────────────────────────────
 
-  // Get current locale and i18n formatters from provider
-  const { locale, fmtCurrency: i18nFmtCurrency } = useI18n()
+export interface UseCurrencyResult {
+  currency: SupportedCurrency
+  locale: string
 
-  // Create memoized formatters based on currency only (locale changes handled by i18n)
-  const { fmt: fastCompact, fmtFull, sym } = useMemo(
-    () => createCurrencyFmt(currency),
-    [currency],
+  /** Compact display (default). Locale-aware. `$1.3M` / `Rp1,3 jt`. */
+  format: (n: number) => string
+  /** Full number, no compact. `$1,250,000` / `Rp1.250.000`. */
+  formatFull: (n: number) => string
+  /** Signed delta. `+$1.5K` / `-$500` / `$0`. */
+  formatDelta: (n: number) => string
+  /** Range. `$1K — $2K`. */
+  formatRange: (min: number, max: number) => string
+
+  /** Non-compact Intl formatter (same as `formatFull`, kept for clarity). */
+  formatIntl: (n: number, compact?: boolean) => string
+
+  /** Plain number with decimals (no currency symbol). */
+  formatNumber: (n: number, decimals?: number) => string
+  /** Percent formatter (`n` in 0–100 range). */
+  formatPercent: (n: number, decimals?: number) => string
+
+  /** Helpers. */
+  isZero: (n: number) => boolean
+  isNegative: (n: number) => boolean
+  isPositive: (n: number) => boolean
+
+  /** Raw currency symbol. `$` / `Rp` / `€`. */
+  symbol: string
+}
+
+const CURRENCY_SYMBOLS: Record<SupportedCurrency, string> = {
+  USD: '$',
+  IDR: 'Rp',
+  EUR: '€',
+  GBP: '£',
+  JPY: '¥',
+  MYR: 'RM',
+  SGD: 'S$',
+  AUD: 'A$',
+  CNY: '¥',
+}
+
+export function useCurrency(): UseCurrencyResult {
+  const currency = useAppStore(
+    useShallow((state) => state.company.currency),
+  ) as SupportedCurrency
+
+  const { locale, fmtCurrency, fmtNumber, fmtPercent } = useI18n()
+
+  // ── Core formatters ───────────────────────────────────────
+  const format = useCallback(
+    (n: number): string => fmtCurrency(safeNumber(n), true),
+    [fmtCurrency],
   )
 
-  // Memoize the entire return object
-  return useMemo(() => {
-    /**
-     * Format a number using fast compact notation (K, M, B, T).
-     * @example format(1250000) → "$1.3M" or "Rp1,3JT"
-     */
-    const format = (n: number): string => fastCompact(safeNumber(n))
+  const formatFull = useCallback(
+    (n: number): string => fmtCurrency(safeNumber(n), false),
+    [fmtCurrency],
+  )
 
-    /**
-     * Format a number without compact notation (full number with thousand separators).
-     * @example formatFull(1250000) → "$1,250,000" or "Rp1.250.000"
-     */
-    // 🔥 PERBAIKAN: Gunakan fmtFull, bukan fastCompactFull
-    const formatFull = (n: number): string => fmtFull(safeNumber(n))
+  const formatIntl = useCallback(
+    (n: number, compact = true): string =>
+      fmtCurrency(safeNumber(n), compact),
+    [fmtCurrency],
+  )
 
-    /**
-     * Format a number using locale‑aware Intl (recommended for UI).
-     * @param n - Number to format
-     * @param compact - Whether to use compact notation (default true)
-     */
-    const formatIntl = (n: number, compact = true): string =>
-      i18nFmtCurrency(safeNumber(n), compact)
-
-    /**
-     * Format a number as a delta with sign (+/-).
-     * @example formatDelta(1500) → "+$1.5K"
-     * @example formatDelta(-500) → "-$500"
-     */
-    const formatDelta = (n: number): string => {
+  const formatDelta = useCallback(
+    (n: number): string => {
       const val = safeNumber(n)
       if (val === 0) return format(0)
       const sign = val > 0 ? '+' : ''
       return `${sign}${format(Math.abs(val))}`
-    }
+    },
+    [format],
+  )
 
-    /**
-     * Format a range of numbers.
-     * @example formatRange(1000, 2000) → "$1K — $2K"
-     */
-    const formatRange = (min: number, max: number): string =>
-      `${format(safeNumber(min))} — ${format(safeNumber(max))}`
+  const formatRange = useCallback(
+    (min: number, max: number): string =>
+      `${format(safeNumber(min))} — ${format(safeNumber(max))}`,
+    [format],
+  )
 
-    /**
-     * Check if a number is zero.
-     */
-    const isZero = (n: number): boolean => safeNumber(n) === 0
+  const formatNumberSafe = useCallback(
+    (n: number, decimals = 0): string => fmtNumber(safeNumber(n), decimals),
+    [fmtNumber],
+  )
 
-    /**
-     * Check if a number is negative.
-     */
-    const isNegative = (n: number): boolean => safeNumber(n) < 0
+  const formatPercentSafe = useCallback(
+    (n: number, decimals = 1): string => fmtPercent(safeNumber(n), decimals),
+    [fmtPercent],
+  )
 
-    return {
-      /** Current currency code (e.g., 'USD', 'IDR') */
+  const isZero = useCallback((n: number): boolean => safeNumber(n) === 0, [])
+  const isNegative = useCallback((n: number): boolean => safeNumber(n) < 0, [])
+  const isPositive = useCallback((n: number): boolean => safeNumber(n) > 0, [])
+
+  // ── Memoized return ───────────────────────────────────────
+  return useMemo<UseCurrencyResult>(
+    () => ({
       currency,
-      /** Current locale (e.g., 'en-US') */
       locale,
 
-      // --- Core formatting methods ---
       format,
       formatFull,
       formatIntl,
-
-      // --- Convenience helpers ---
       formatDelta,
       formatRange,
+      formatNumber: formatNumberSafe,
+      formatPercent: formatPercentSafe,
+
       isZero,
       isNegative,
+      isPositive,
 
-      /** Raw currency symbol (e.g., '$', 'Rp') */
-      symbol: sym,
-    }
-  // 🔥 PERBAIKAN: Dependency array sudah di-update menggunakan fmtFull
-  }, [currency, locale, fastCompact, fmtFull, i18nFmtCurrency, sym])
+      symbol: CURRENCY_SYMBOLS[currency] ?? `${currency} `,
+    }),
+    [
+      currency,
+      locale,
+      format,
+      formatFull,
+      formatIntl,
+      formatDelta,
+      formatRange,
+      formatNumberSafe,
+      formatPercentSafe,
+      isZero,
+      isNegative,
+      isPositive,
+    ],
+  )
 }
