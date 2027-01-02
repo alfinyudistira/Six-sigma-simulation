@@ -22,8 +22,8 @@ export function LiquidPill({ active }: { active: string }) {
       const forward = l > left.get()
       const lead = { duration: calm ? 0 : 0.36, ease: [0.22, 1, 0.36, 1] as const }
       const trail = { duration: calm ? 0 : 0.55, ease: [0.65, 0, 0.35, 1] as const }
-      animate(left, l, forward ? trail : lead)
-      animate(right, r, forward ? lead : trail)
+      void animate(left, l, forward ? trail : lead)
+      void animate(right, r, forward ? lead : trail)
     }
     move()
     const ro = new ResizeObserver(move)

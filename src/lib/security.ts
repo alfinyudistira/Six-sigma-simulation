@@ -152,7 +152,7 @@ export function safeJSONParse<T>(
   fallback: T,
   validate?: (data: unknown) => data is T,
 ): T {
-  if (raw == null) return fallback
+  if (raw === null || raw === undefined) return fallback
   try {
     const parsed = JSON.parse(raw) as unknown
     if (validate && !validate(parsed)) {

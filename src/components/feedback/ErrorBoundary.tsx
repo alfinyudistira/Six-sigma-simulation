@@ -360,7 +360,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   // --- Render ---
   public render(): React.ReactNode {
     const { hasError, error, errorInfo, errorId, isResetting } = this.state
-    const { children, fallback: FallbackComponent, moduleName, showDetailsInProd } = this.props
+    const { children, fallback: FallbackComponent, moduleName } = this.props
 
     if (!hasError || !error) {
       return children
@@ -373,8 +373,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       moduleName: moduleName ?? 'unknown',
       isResetting,
       onRetry: this.retry,
-      onSoftReset: this.softReset,
-      onHardReset: this.hardReset,
+      onSoftReset: () => { void this.softReset() },
+      onHardReset: () => { void this.hardReset() },
     }
 
     if (FallbackComponent) {

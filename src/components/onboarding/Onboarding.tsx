@@ -118,7 +118,7 @@ export function OnboardingOverlay() {
   const next = () => {
     haptic.light()
     if (isLast) {
-      markAsSeen()
+      void markAsSeen()
     } else {
       setCurrentStep(currentStep + 1)
     }
@@ -126,7 +126,7 @@ export function OnboardingOverlay() {
 
   const skip = () => {
     haptic.light()
-    markAsSeen()
+    void markAsSeen()
   }
 
   return createPortal(
