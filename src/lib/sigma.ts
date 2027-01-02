@@ -491,3 +491,40 @@ export function riskLevel(rpn: number): RiskLevel {
   if (rpn >= 50) return 'MEDIUM'
   return 'LOW'
 }
+
+export interface CompanyKPIInput {
+  baselineMean: number
+  baselineStdDev: number
+  usl: number
+  lsl: number
+  laborRate: number
+  monthlyVolume: number
+}
+
+export interface CompanyKPIResult {
+  ppk: number
+  sigma: number
+  dpmo: number
+  yieldPct: number
+  defectRate: number
+  monthlyCopq: number
+  annualCopq: number
+  revenue: number
+  copqPct: number
+}
+
+export function computeCompanyKPIs(company: CompanyKPIInput): CompanyKPIResult {
+  const { baselineMean, baselineStdDev, usl, lsl, laborRate, monthlyVolume } = company
+  const rawPpk = calcPpk(baselineMean, baselineStdDev, usl, lsl)
+  const ppk = Number.isFinite(rawPpk) && rawPpk > 0 ? rawPpk : 0
+  const sigma = Number(Math.min(6, Math.max(0, ppk * 3 + 1.5)).toFixed(2))
+  const dpmo = ppk > 0 ? Math.round(sigmaToDpmoExact(sigma)) : 1_000_000
+  const yieldPct = calcYield(dpmo)
+  const defectRate = Math.max(0, Math.min(1, 1 - yieldPct / 100))
+  const monthlyCopq = laborRate * monthlyVolume * defectRate
+  const annualCopq = monthlyCopq * 12
+  const revenue = laborRate * monthlyVolume * 12
+  const copqPct = revenue > 0 ? (annualCopq / revenue) * 100 : 0
+
+  return { ppk, sigma, dpmo, yieldPct, defectRate, monthlyCopq, annualCopq, revenue, copqPct }
+}

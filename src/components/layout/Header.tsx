@@ -13,7 +13,7 @@ import { useAppStore } from '@/store/useAppStore'
 import { StatusDot, DemoTag, KPIChip } from '@/components/ui/Badge'
 // 🔥 PERBAIKAN 1: Gunakan barrel import untuk hooks
 import { useCurrency, useHaptic } from '@/hooks'
-import { calcPpk, dpmoToSigma } from '@/lib/sigma'
+import { computeCompanyKPIs } from '@/lib/sigma'
 import { cn } from '@/lib/utils'
 import { tokens } from '@/lib/tokens'
 
@@ -43,26 +43,11 @@ export const Header = memo(function Header() {
 
   // ─── DERIVED KPIs (memoized) ─────────────────────────────────────────
   const stats = useMemo(() => {
-    const ppkVal = calcPpk(
-      company.baselineMean,
-      company.baselineStdDev,
-      company.usl,
-      company.lsl
-    )
-
-    // Estimasi Sigma sederhana berdasarkan Ppk (Ppk * 3)
-    const sigmaEst = Math.max(0, ppkVal * 3)
-    // Konversi balik ke DPMO untuk fungsi dpmoToSigma
-    const dpmo = Math.round((1 - 0.9973) * 1_000_000 * (sigmaEst / 3))
-    const sigmaVal = dpmoToSigma(dpmo)
-
-    // Estimasi COPQ bulanan
-    const copq = company.laborRate * company.monthlyVolume * 0.15 // Misal 15% wastage
-
+    const kpi = computeCompanyKPIs(company)
     return {
-      ppk: ppkVal,
-      sigma: sigmaVal,
-      monthlyCopq: copq,
+      ppk: kpi.ppk,
+      sigma: kpi.sigma,
+      monthlyCopq: kpi.monthlyCopq,
     }
   }, [
     company.baselineMean,

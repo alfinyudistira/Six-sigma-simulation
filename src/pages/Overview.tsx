@@ -84,8 +84,8 @@ export default function Overview() {
       dpmo = Math.round(Math.max(0, 1 - capability) * 1_000_000)
     }
 
-    const activeSigma = liveKPI.sigma ?? dpmoToSigma(dpmo)
-    const activeDpmo = liveKPI.dpmo ?? dpmo
+    const activeSigma = Number(Math.min(6, Math.max(0, ppk * 3 + 1.5)).toFixed(2))
+    const activeDpmo = ppk > 0 ? Math.round(dpmo) : 1_000_000
     const yieldPct = calcYield(activeDpmo)
 
     const defectRate = 1 - yieldPct / 100
@@ -96,7 +96,7 @@ export default function Overview() {
 
     const syntheticSPC = Array.from({ length: 12 }, (_, i) => ({
       month: `M${i + 1}`,
-      value: baselineMean + Math.sin(i * 0.6) * baselineStdDev * 0.7 + Math.random() * baselineStdDev * 0.2,
+      value: baselineMean + Math.sin(i * 0.6) * baselineStdDev * 0.7,
     }))
     const spcLimits = calcControlLimits(syntheticSPC.map((d) => d.value))
 
@@ -104,7 +104,7 @@ export default function Overview() {
       { subject: 'Capability', value: Math.min(ppk * 50, 100) },
       { subject: 'Yield', value: yieldPct },
       { subject: 'Sigma', value: (activeSigma / 6) * 100 },
-      { subject: 'Throughput', value: (liveKPI.throughput ?? 0.8) * 100 },
+      { subject: 'Throughput', value: Math.min(yieldPct, 100) },
       { subject: 'Team', value: Math.min(teamSize * 3, 100) },
     ]
 
