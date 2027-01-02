@@ -142,12 +142,6 @@
       --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
-    html[data-theme='light'] {
-      --bg: #F8FAFC;
-      --ink: #0F172A;
-      --cyan: #0891B2;
-    }
-
     html, body {
       margin: 0;
       background: var(--bg);
@@ -229,6 +223,9 @@
       }
     }
   </style>
+  <script>
+    try { if (localStorage.getItem('aurora_theme') === 'light') document.documentElement.dataset.theme = 'light' } catch (e) {}
+  </script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
