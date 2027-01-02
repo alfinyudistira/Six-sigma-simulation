@@ -5,7 +5,7 @@
  * ============================================================================
  */
 
-import { useCallback, useMemo, memo } from 'react'
+import { useCallback, useMemo, memo , useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -64,6 +64,15 @@ export const Header = memo(function Header() {
     setShowCompanySetup(true)
   }, [hapticLight, setShowCompanySetup])
 
+  const [theme, setTheme] = useState<"dark" | "light">(() => (typeof document !== "undefined" && document.documentElement.dataset.theme === "light" ? "light" : "dark"))
+  const handleToggleTheme = useCallback(() => {
+    hapticLight()
+    const next = theme === "dark" ? "light" : "dark"
+    document.documentElement.dataset.theme = next
+    localStorage.setItem("aurora_theme", next)
+    setTheme(next)
+  }, [hapticLight, theme])
+
   const handleExit = useCallback(() => {
     hapticLight()
     setShowApp(false)
@@ -78,7 +87,7 @@ export const Header = memo(function Header() {
         'sticky top-0 z-50 flex flex-wrap items-center justify-between gap-3 px-6 py-2.5',
         'border-b border-border bg-panel/80 backdrop-blur-md'
       )}
-      style={{ borderColor: tokens.border, backgroundColor: `${tokens.panel}CC` }}
+      style={{ borderColor: "var(--border)", backgroundColor: "var(--panel)" }}
     >
       {/* ─── BRAND / LOGO ─────────────────────────────────────────────── */}
       <div className="flex items-center gap-4">
@@ -91,6 +100,16 @@ export const Header = memo(function Header() {
             PULSE <span className="text-cyan" style={{ color: tokens.cyan }}>DIGITAL</span>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={handleToggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={theme === "dark" ? "Light Mode" : "Dark Mode"}
+          className="rounded-lg border px-2 py-1 font-mono text-xs transition-all active:scale-95"
+          style={{ borderColor: "var(--border-hi)", color: "var(--ink)", backgroundColor: "var(--surface)" }}
+        >
+          {theme === "dark" ? "☀️" : "🌙"}
+        </button>
       </div>
 
       {/* ─── RIGHT SECTION ────────────────────────────────────────────── */}
