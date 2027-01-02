@@ -1,108 +1,160 @@
-// src/store/store.ts
 /**
  * ============================================================================
- * REDUX STORE — CENTRAL STATE MANAGEMENT (SSOT)
+ * AURORA/OS v2.0 — REDUX STORE
+ * Single source of truth for module data (FMEA, DMAIC, SPC, Pareto, RootCause)
  * ============================================================================
  */
 
-import { configureStore, combineReducers, Middleware } from '@reduxjs/toolkit'
-import { TypedUseSelectorHook, useDispatch, useSelector, useStore } from 'react-redux'
+import {
+  configureStore,
+  combineReducers,
+  type Middleware,
+} from '@reduxjs/toolkit'
+import {
+  useDispatch,
+  useSelector,
+  useStore,
+  type TypedUseSelectorHook,
+} from 'react-redux'
 import { enableMapSet } from 'immer'
 
-// Enable Map and Set support in Immer
+import moduleReducer, {
+  clearAllModules,
+  type ModuleState,
+} from './moduleSlice'
+
 enableMapSet()
 
-// ─── Reducers ─────────────────────────────────────────────────────
-import moduleReducer from './moduleSlice'
+// ─────────────────────────────────────────────────────────────
+// Root reducer
+// ─────────────────────────────────────────────────────────────
 
 const rootReducer = combineReducers({
   modules: moduleReducer,
 })
 
-/* --------------------------------------------------------------------------
-   CUSTOM MIDDLEWARES (Top Tier dari A, disesuaikan ke Vite)
-   -------------------------------------------------------------------------- */
+// ─────────────────────────────────────────────────────────────
+// Middlewares
+// ─────────────────────────────────────────────────────────────
 
-/**
- * Performance monitoring middleware
- */
-const performanceMiddleware: Middleware = (storeApi) => (next) => (action: any) => {
+/** Dev-only: warn when an action takes longer than one frame (16ms @60fps). */
+const performanceMiddleware: Middleware = () => (next) => (action: unknown) => {
   if (!import.meta.env.DEV) return next(action)
 
-  const startTime = performance.now()
+  const t0 = performance.now()
   const result = next(action)
-  const duration = performance.now() - startTime
+  const dt = performance.now() - t0
 
-  if (duration > 16) { // > 1 frame at 60fps
-    console.warn(`[Redux] ⚠️ Slow action: ${action.type} (${duration.toFixed(2)}ms)`)
+  if (dt > 16) {
+    const type =
+      typeof action === 'object' && action !== null && 'type' in action
+        ? String((action as { type: unknown }).type)
+        : 'unknown'
+    console.warn(`[redux] slow action: ${type} (${dt.toFixed(2)}ms)`)
   }
   return result
 }
 
-/**
- * Error handling middleware
- */
+/** Surface reducer exceptions with the offending action for easier debugging. */
 const errorMiddleware: Middleware = () => (next) => (action) => {
   try {
     return next(action)
-  } catch (error) {
-    console.error('🚨 [Redux Error]:', error)
-    console.error('Action:', action)
-    throw error
+  } catch (err) {
+    console.error('[redux] reducer threw:', err, '\naction:', action)
+    throw err
   }
 }
 
-/* --------------------------------------------------------------------------
-   STORE CONFIGURATION
-   -------------------------------------------------------------------------- */
+// ─────────────────────────────────────────────────────────────
+// Store
+// ─────────────────────────────────────────────────────────────
 
 export const store = configureStore({
   reducer: rootReducer,
-
-  middleware: (getDefaultMiddleware) => {
-    const middleware = getDefaultMiddleware({
+  middleware: (getDefault) =>
+    getDefault({
       serializableCheck: {
+        // Persist results are plain arrays of entities — serializable.
         ignoredActions: ['modules/load/fulfilled', 'modules/save/fulfilled'],
-        ignoredPaths: ['modules.currentData', 'modules.tempCache'],
       },
       immutableCheck: { warnAfter: 32 },
-    }).concat(performanceMiddleware, errorMiddleware)
-
-    return middleware
-  },
-
+    }).concat(performanceMiddleware, errorMiddleware),
   devTools: import.meta.env.DEV
     ? {
-        name: 'Sigma War Room — Redux',
+        name: 'Aurora/OS — Redux',
         trace: true,
         traceLimit: 50,
       }
     : false,
 })
 
-/* --------------------------------------------------------------------------
-   TYPES & TYPED HOOKS
-   -------------------------------------------------------------------------- */
+// ─────────────────────────────────────────────────────────────
+// Types
+// ─────────────────────────────────────────────────────────────
+
 export type RootState = ReturnType<typeof store.getState>
 export type AppDispatch = typeof store.dispatch
 
+/** Reusable thunk config for async thunks in this store. */
+export type AppThunkConfig = {
+  state: RootState
+  dispatch: AppDispatch
+  rejectValue: string
+}
+
+// ─────────────────────────────────────────────────────────────
+// Typed hooks
+// ─────────────────────────────────────────────────────────────
+
 export const useAppDispatch: () => AppDispatch = useDispatch
 export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector
-export const useAppStore = () => useStore<RootState>()
 
-/* --------------------------------------------------------------------------
-   UTILITIES & SELECTORS
-   -------------------------------------------------------------------------- */
-export const selectModules = (state: RootState) => state.modules
+/**
+ * Named `useReduxStore` (not `useAppStore`) to avoid colliding with
+ * Zustand's `useAppStore` — a real bug from an earlier version.
+ */
+export const useReduxStore = () => useStore<RootState>()
+
+// ─────────────────────────────────────────────────────────────
+// Non-React access
+// ─────────────────────────────────────────────────────────────
+
 export const getState = store.getState
 export const dispatch = store.dispatch
 
+// ─────────────────────────────────────────────────────────────
+// Global actions & selectors
+// ─────────────────────────────────────────────────────────────
+
 /**
- * Reset global Redux state
+ * Wipe all module data. Keeps `hydrated: true` so UI doesn't flash a skeleton
+ * — the user just emptied the data, they didn't reload the app.
  */
 export function resetStore(): void {
-  store.dispatch({ type: 'app/reset' })
+  store.dispatch(clearAllModules())
 }
 
-// Export alias untuk konsistensi dataEngine
+export const selectModules = (state: RootState): ModuleState => state.modules
+export const selectModulesHydrated = (state: RootState): boolean =>
+  state.modules.hydrated
+export const selectModulesError = (state: RootState): string | null =>
+  state.modules.error
+
+// ─────────────────────────────────────────────────────────────
+// Dev invariants
+// ─────────────────────────────────────────────────────────────
+
+if (import.meta.env.DEV) {
+  store.subscribe(() => {
+    const { modules } = store.getState()
+    if (modules.error) {
+      console.warn('[redux] modules.error set:', modules.error)
+    }
+  })
+}
+
+// ─────────────────────────────────────────────────────────────
+// Alias for cross-module type sharing
+// ─────────────────────────────────────────────────────────────
+
 export type { RootState as ReduxRootState }
