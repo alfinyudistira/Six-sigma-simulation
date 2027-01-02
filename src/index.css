@@ -816,3 +816,8 @@ html[data-theme="light"] canvas,
 html[data-theme="light"] button[title="Dark Mode"] {
   filter: invert(1) hue-rotate(180deg);
 }
+
+@keyframes tab-enter {
+  from { opacity: 0.6; transform: translateY(12px); }
+}
+.tab-enter { animation: tab-enter 0.25s ease-out; }

@@ -6,7 +6,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { useAppStore, type TabId } from '@/store/useAppStore'
 import { useHaptic } from '@/hooks'
-import { viewTransition, cn } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { tokens } from '@/lib/tokens'
 
 interface NavTab {
@@ -59,11 +59,9 @@ export const NavBar = memo(function NavBar({ onItemHover }: NavBarProps) {
     (tabId: TabId) => {
       if (tabId === activeTab) return
       hapticLight()
-      void viewTransition(() => {
-        setActiveTab(tabId)
+      setActiveTab(tabId)
         setSearchParams({ tab: tabId }, { replace: true })
         setMobileOpen(false)
-      })
     },
     [activeTab, hapticLight, setActiveTab, setSearchParams]
   )

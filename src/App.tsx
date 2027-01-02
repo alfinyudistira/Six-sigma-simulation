@@ -328,9 +328,11 @@ export default function App() {
           style={{ perspective: '1200px' }}
         >
           <Suspense fallback={<ModuleSkeleton />}>
-            <ErrorBoundary key={shownTab} moduleName={shownTab}>
+            <div key={shownTab} className="tab-enter">
+              <ErrorBoundary moduleName={shownTab}>
               <ActiveModule />
             </ErrorBoundary>
+            </div>
           </Suspense>
 
           {isPending && (
